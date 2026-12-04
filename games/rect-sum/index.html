@@ -167,7 +167,7 @@
     <button data-level="easy">쉬움</button>
     <button data-level="normal">보통</button>
     <button data-level="hard">어려움</button>
-    <button data-level="real">실전</button>
+    <button data-level="random">랜덤</button>
   </div>
 
   <div class="game">
@@ -180,7 +180,7 @@
         <li>직사각형은 <b>판 안의 칸으로만</b> 이루어져야 해요. 판 밖으로 삐져나가면 세지 않아요.</li>
         <li>숫자가 없는 <b>빈칸은 0</b>으로 계산해요.</li>
         <li>서로 겹치는 직사각형도 각각 따로 세요. 보통·어려움에는 큰 수와 음수도 나와요.</li>
-        <li><b>실전</b>은 쉬움·보통·어려움 문제가 랜덤으로 섞여 나와요.</li>
+        <li><b>랜덤</b>은 쉬움, 보통, 어려움 문제가 섞여서 나와요.</li>
         <li>문제마다 답은 <b>한 번</b>만 낼 수 있어요. 문제 수와 제한 시간은 아래에서 정해요.</li>
         <li>답을 내면 정답 직사각형 목록이 나와요. 목록을 누르면 숫자판에 위치가 표시돼요.</li>
       </ul>
@@ -254,8 +254,8 @@
       easy:   { rows: [3, 5], cols: [3, 6],  styles: ['dense', 'sparse', 'uniform'],          big: 0,    answers: [1, 6],  name: '쉬움' },
       normal: { rows: [4, 7], cols: [4, 8],  styles: ['dense', 'sparse', 'uniform', 'mixed'], big: 0.06, answers: [2, 10], name: '보통' },
       hard:   { rows: [5, 8], cols: [6, 10], styles: ['dense', 'sparse', 'uniform', 'mixed'], big: 0.1,  answers: [3, 15], name: '어려움' },
-      // 실전: 문제마다 위 세 난이도 중 하나를 랜덤으로 골라 출제
-      real:   { mix: ['easy', 'normal', 'hard'], name: '실전' },
+      // 랜덤: 문제마다 위 세 난이도 중 하나를 골라 출제
+      random: { mix: ['easy', 'normal', 'hard'], name: '랜덤' },
     };
     // 숫자 배치 유형: blank는 판 안 빈칸 비율 범위
     const STYLES = {
@@ -398,7 +398,7 @@
       return bySum;
     }
 
-    // 실전이면 문제마다 쉬움·보통·어려움 중 하나를 고름
+    // 랜덤이면 문제마다 쉬움·보통·어려움 중 하나를 고름
     function pickQuestionLevel() {
       const mix = LEVELS[level].mix;
       return mix ? mix[Math.floor(Math.random() * mix.length)] : level;
