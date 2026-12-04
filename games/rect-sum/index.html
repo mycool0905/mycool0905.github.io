@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>목표 숫자 만들기 | 미니게임</title>
+  <title>합계 사각형 | 미니게임</title>
   <style>
     :root {
       --bg: #f5f6f8;
@@ -52,7 +52,7 @@
     h1 { margin: 8px 0 4px; font-size: 28px; }
     .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; text-align: center; line-height: 1.6; }
 
-    button, input {
+    button, input, select {
       font: inherit;
       border: 1px solid var(--border);
       background: var(--panel);
@@ -141,6 +141,9 @@
     .overlay h2 { margin: 4px 0 10px; }
     .rules { text-align: left; font-size: 14px; line-height: 1.7; margin: 10px 0 16px; padding-left: 20px; }
     .best { margin-top: 10px; color: var(--muted); font-size: 13px; text-align: center; }
+    .settings { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 0 0 16px; font-size: 14px; }
+    .settings label { display: flex; align-items: center; gap: 6px; }
+    .settings select { padding: 6px 10px; cursor: pointer; }
     .hidden { display: none !important; }
 
     @media (max-width: 480px) {
@@ -157,13 +160,14 @@
     <a href="/">홈</a>
   </div>
 
-  <h1>목표 숫자 만들기</h1>
+  <h1>합계 사각형</h1>
   <p class="sub">숫자판에서 안에 든 숫자의 합이 목표 숫자와 같은 직사각형이 몇 개인지 세어 보세요.</p>
 
   <div class="levels" id="levels">
     <button data-level="easy">쉬움</button>
     <button data-level="normal">보통</button>
     <button data-level="hard">어려움</button>
+    <button data-level="real">실전</button>
   </div>
 
   <div class="game">
@@ -176,9 +180,28 @@
         <li>직사각형은 <b>판 안의 칸으로만</b> 이루어져야 해요. 판 밖으로 삐져나가면 세지 않아요.</li>
         <li>숫자가 없는 <b>빈칸은 0</b>으로 계산해요.</li>
         <li>서로 겹치는 직사각형도 각각 따로 세요. 보통·어려움에는 큰 수와 음수도 나와요.</li>
-        <li>문제마다 답은 <b>한 번</b>만 낼 수 있고, 제한 시간은 3분이에요. 모두 5문제예요.</li>
+        <li><b>실전</b>은 쉬움·보통·어려움 문제가 랜덤으로 섞여 나와요.</li>
+        <li>문제마다 답은 <b>한 번</b>만 낼 수 있어요. 문제 수와 제한 시간은 아래에서 정해요.</li>
         <li>답을 내면 정답 직사각형 목록이 나와요. 목록을 누르면 숫자판에 위치가 표시돼요.</li>
       </ul>
+      <div class="settings">
+        <label>문제 수
+          <select id="countSelect">
+            <option value="3">3문제</option>
+            <option value="5">5문제</option>
+            <option value="10">10문제</option>
+            <option value="20">20문제</option>
+          </select>
+        </label>
+        <label>제한 시간
+          <select id="timeSelect">
+            <option value="60">문제당 1분</option>
+            <option value="180">문제당 3분</option>
+            <option value="300">문제당 5분</option>
+            <option value="0">제한 없음</option>
+          </select>
+        </label>
+      </div>
       <button class="primary" id="startBtn">게임 시작</button>
       <div class="best" id="bestStart"></div>
     </div>
@@ -231,6 +254,8 @@
       easy:   { rows: [3, 5], cols: [3, 6],  styles: ['dense', 'sparse', 'uniform'],          big: 0,    answers: [1, 6],  name: '쉬움' },
       normal: { rows: [4, 7], cols: [4, 8],  styles: ['dense', 'sparse', 'uniform', 'mixed'], big: 0.06, answers: [2, 10], name: '보통' },
       hard:   { rows: [5, 8], cols: [6, 10], styles: ['dense', 'sparse', 'uniform', 'mixed'], big: 0.1,  answers: [3, 15], name: '어려움' },
+      // 실전: 문제마다 위 세 난이도 중 하나를 랜덤으로 골라 출제
+      real:   { mix: ['easy', 'normal', 'hard'], name: '실전' },
     };
     // 숫자 배치 유형: blank는 판 안 빈칸 비율 범위
     const STYLES = {
@@ -241,8 +266,8 @@
     };
     // 판 모양: full 꽉 찬 직사각형, blob 울퉁불퉁, blocks 사각형 블록 이어 붙이기
     const SHAPES = [['full', 0.25], ['blob', 0.4], ['blocks', 0.35]];
-    const QUESTIONS = 5;
-    const SECONDS = 180;
+    const COUNT_OPTIONS = [3, 5, 10, 20];
+    const TIME_OPTIONS = [60, 180, 300, 0]; // 0은 제한 없음
     const OUT = 'out';   // 판 밖 칸
     const BLANK = null;  // 판 안 빈칸 (0으로 계산)
 
@@ -251,7 +276,11 @@
 
     let level = localStorage.getItem('rect-sum-level') || 'easy';
     if (!LEVELS[level]) level = 'easy';
-    let rows = 0, cols = 0, grid, target, answerRects, q, correct, timeLeft, timerId, answered, totalTime;
+    // 시작 전 설정: 문제 수(questions), 문제당 제한 시간(seconds, 0이면 제한 없음)
+    const savedSettings = JSON.parse(localStorage.getItem('rect-sum-settings') || '{}');
+    let questions = COUNT_OPTIONS.indexOf(savedSettings.questions) >= 0 ? savedSettings.questions : 5;
+    let seconds = TIME_OPTIONS.indexOf(savedSettings.seconds) >= 0 ? savedSettings.seconds : 180;
+    let rows = 0, cols = 0, grid, target, answerRects, q, correct, elapsed, timerId, answered, totalTime, qLevel;
 
     function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
     function randFloat(range) { return range[0] + Math.random() * (range[1] - range[0]); }
@@ -369,8 +398,14 @@
       return bySum;
     }
 
-    function makePuzzle() {
-      const cfg = LEVELS[level];
+    // 실전이면 문제마다 쉬움·보통·어려움 중 하나를 고름
+    function pickQuestionLevel() {
+      const mix = LEVELS[level].mix;
+      return mix ? mix[Math.floor(Math.random() * mix.length)] : level;
+    }
+
+    function makePuzzle(lv) {
+      const cfg = LEVELS[lv || level];
       for (let attempt = 0; attempt < 500; attempt++) {
         const R = randInt(cfg.rows[0], cfg.rows[1]);
         const C = randInt(cfg.cols[0], cfg.cols[1]);
@@ -439,10 +474,12 @@
     function fmtTime(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
 
     function updateStatus() {
-      $('qLabel').textContent = '문제 ' + q + ' / ' + QUESTIONS;
+      $('qLabel').textContent = '문제 ' + q + ' / ' + questions + (LEVELS[level].mix ? ' · ' + LEVELS[qLevel].name : '');
       $('scoreLabel').textContent = '정답 ' + correct;
-      $('timerLabel').textContent = '⏱ ' + fmtTime(timeLeft);
-      $('timerLabel').classList.toggle('low', timeLeft <= 20);
+      // 제한 시간이 있으면 남은 시간, 없으면 지난 시간을 보여 줌
+      const shown = seconds ? Math.max(0, seconds - elapsed) : elapsed;
+      $('timerLabel').textContent = '⏱ ' + fmtTime(shown);
+      $('timerLabel').classList.toggle('low', !!seconds && seconds - elapsed <= 20);
     }
 
     function setLog(text, kind) {
@@ -460,11 +497,12 @@
 
     function nextQuestion() {
       q++;
-      const p = makePuzzle();
+      qLevel = pickQuestionLevel();
+      const p = makePuzzle(qLevel);
       grid = p.grid; target = p.target; answerRects = p.rects;
       rows = grid.length; cols = grid[0].length;
       answered = false;
-      timeLeft = SECONDS;
+      elapsed = 0;
       $('targetValue').textContent = target < 0 ? '−' + Math.abs(target) : target;
       renderGrid();
       setLog('');
@@ -476,9 +514,9 @@
       updateStatus();
       clearInterval(timerId);
       timerId = setInterval(function () {
-        timeLeft--;
+        elapsed++;
         updateStatus();
-        if (timeLeft <= 0) finishQuestion(null);
+        if (seconds && elapsed >= seconds) finishQuestion(null);
       }, 1000);
     }
 
@@ -486,7 +524,7 @@
       if (answered) return;
       answered = true;
       clearInterval(timerId);
-      totalTime += SECONDS - timeLeft;
+      totalTime += elapsed;
       $('answerInput').disabled = true;
       $('submitBtn').disabled = true;
       const count = answerRects.length;
@@ -516,16 +554,16 @@
         });
         chips.appendChild(chip);
       });
-      $('nextBtn').textContent = q < QUESTIONS ? '다음 문제' : '결과 보기';
+      $('nextBtn').textContent = q < questions ? '다음 문제' : '결과 보기';
       $('reveal').classList.remove('hidden');
     }
 
     function finishGame() {
       $('playView').classList.add('hidden');
       $('endView').classList.remove('hidden');
-      const key = 'rect-sum-best-' + level;
+      const key = bestKey();
       const best = JSON.parse(localStorage.getItem(key) || 'null');
-      let text = LEVELS[level].name + ' 난이도에서 ' + QUESTIONS + '문제 중 ' + correct + '문제를 맞혔어요. (걸린 시간 ' + fmtTime(totalTime) + ')';
+      let text = LEVELS[level].name + ' 난이도에서 ' + questions + '문제 중 ' + correct + '문제를 맞혔어요. (걸린 시간 ' + fmtTime(totalTime) + ')';
       if (!best || correct > best.correct || (correct === best.correct && totalTime < best.time)) {
         localStorage.setItem(key, JSON.stringify({ correct: correct, time: totalTime }));
         text += ' 최고 기록이에요!';
@@ -534,11 +572,25 @@
       showBest();
     }
 
+    // 최고 기록은 난이도 + 문제 수 + 제한 시간 조합별로 따로 저장
+    function bestKey() { return 'rect-sum-best-' + level + '-' + questions + '-' + seconds; }
+
+    function settingLabel() {
+      return LEVELS[level].name + ' · ' + questions + '문제 · ' + (seconds ? '문제당 ' + (seconds / 60) + '분' : '시간 제한 없음');
+    }
+
     function showBest() {
-      const best = JSON.parse(localStorage.getItem('rect-sum-best-' + level) || 'null');
-      const t = best ? LEVELS[level].name + ' 최고 기록: ' + best.correct + ' / ' + QUESTIONS + ' (' + fmtTime(best.time) + ')' : '';
+      const best = JSON.parse(localStorage.getItem(bestKey()) || 'null');
+      const t = best ? settingLabel() + ' 최고 기록: ' + best.correct + ' / ' + questions + ' (' + fmtTime(best.time) + ')' : '';
       $('bestStart').textContent = t;
       $('bestEnd').textContent = t;
+    }
+
+    function saveSettings() {
+      questions = parseInt($('countSelect').value, 10);
+      seconds = parseInt($('timeSelect').value, 10);
+      localStorage.setItem('rect-sum-settings', JSON.stringify({ questions: questions, seconds: seconds }));
+      showBest();
     }
 
     function setLevel(lv) {
@@ -562,8 +614,12 @@
       finishQuestion(parseInt(v, 10));
     });
     $('nextBtn').addEventListener('click', function () {
-      if (q < QUESTIONS) nextQuestion(); else finishGame();
+      if (q < questions) nextQuestion(); else finishGame();
     });
+    $('countSelect').value = String(questions);
+    $('timeSelect').value = String(seconds);
+    $('countSelect').addEventListener('change', saveSettings);
+    $('timeSelect').addEventListener('change', saveSettings);
     $('startBtn').addEventListener('click', startGame);
     $('againBtn').addEventListener('click', startGame);
     $('levels').addEventListener('click', function (e) {

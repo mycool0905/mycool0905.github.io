@@ -1,5 +1,5 @@
 window.onload = function () {
-    // 검색창은 Archive 페이지에만 있으므로 다른 페이지에서는 건너뜀
+    // 검색창은 Study 페이지에만 있으므로 다른 페이지에서는 건너뜀
     if (!document.getElementById('searchbar')) return;
 
     var sjs = SimpleJekyllSearch({
