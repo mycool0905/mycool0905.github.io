@@ -2,6 +2,7 @@
 ---
 
 @import "plain";
+@import "games";
 
 {% if site.plainwhite.search %}
   @import "search";

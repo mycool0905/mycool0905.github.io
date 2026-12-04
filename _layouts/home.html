@@ -2,16 +2,12 @@
 layout: default
 ---
 
-{%- if page.title -%}
-  <h1 class="page-heading">{{ page.title }}</h1>
-{%- endif -%}
-
 {{ content }}
 
 {%- if site.posts.size > 0 -%}
   <ul class="posts">
     <li class="posts-labelgroup" id="posts-labelgroup">
-      <h1 id="posts-label">posts</h1>
+      <h1 id="posts-label">{{ page.title | default: "posts" }}</h1>
       {% if site.plainwhite.search %}
       <div class="search-container">
         <div class="search-section">

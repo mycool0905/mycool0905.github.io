@@ -1,4 +1,7 @@
 window.onload = function () {
+    // 검색창은 Archive 페이지에만 있으므로 다른 페이지에서는 건너뜀
+    if (!document.getElementById('searchbar')) return;
+
     var sjs = SimpleJekyllSearch({
         searchInput: document.getElementById('searchbar'),
         resultsContainer: document.getElementById('search-results'),

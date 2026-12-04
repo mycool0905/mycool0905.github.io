@@ -25,6 +25,15 @@ plainwhite:
   search: true # set to true to enable searchbar
   dark_mode: true # set to true to add dark mode toggle
 
+  # 왼쪽 사이드바 메뉴
+  navigation:
+    - title: 프로필
+      url: /
+    - title: 미니게임
+      url: /games/
+    - title: Archive
+      url: /archive/
+
   # generate social links in footer
   social_links:
     github:  mycool0905
@@ -52,6 +61,14 @@ plainwhite:
 
 # Build settings
 remote_theme: thelehhman/plainwhite-jekyll
+
+# 사이트에 공개하지 않을 파일 (exclude를 쓰면 기본값이 덮어써지므로 기본 항목도 함께 적음)
+exclude:
+  - CLAUDE.md
+  - Gemfile
+  - Gemfile.lock
+  - node_modules
+  - vendor
 
 plugins:
   - jekyll-seo-tag

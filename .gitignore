@@ -8,3 +8,4 @@ vendor
 .jekyll-cache
 tags
 /_posts/
+_config.local.yml

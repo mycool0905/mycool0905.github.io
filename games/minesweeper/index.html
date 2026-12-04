@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>지뢰찾기 | 미니게임</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --text: #222;
+      --muted: #777;
+      --border: #e1e4e8;
+      --accent: #0a59b0;
+      --tile: #c9d3e0;
+      --tile-hover: #b8c5d6;
+      --tile-open: #ffffff;
+      --boom: #ff6b6b;
+      --wrong: #ffd6d6;
+      --cell: 32px;
+    }
+    body.dark {
+      --bg: #171717;
+      --panel: #202124;
+      --text: #f6f6f6;
+      --muted: #aaa;
+      --border: #333;
+      --accent: #4da3ff;
+      --tile: #3a4352;
+      --tile-hover: #47526380;
+      --tile-open: #26282c;
+      --boom: #c0392b;
+      --wrong: #5a2a2a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px 40px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .top {
+      width: 100%;
+      max-width: 1000px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    h1 { margin: 8px 0 4px; font-size: 28px; }
+    .help { margin: 0 0 16px; color: var(--muted); font-size: 14px; text-align: center; line-height: 1.6; }
+
+    .levels { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; justify-content: center; }
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .game {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      max-width: 100%;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat { font-size: 18px; font-weight: 600; min-width: 70px; }
+    .stat.right { text-align: right; }
+    .controls { display: flex; gap: 6px; }
+
+    .board-wrap { overflow-x: auto; max-width: calc(100vw - 54px); }
+    .board {
+      display: grid;
+      gap: 2px;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+      width: max-content;
+      margin: 0 auto;
+    }
+    .cell {
+      width: var(--cell);
+      height: var(--cell);
+      border-radius: 5px;
+      background: var(--tile);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: calc(var(--cell) * 0.55);
+      cursor: pointer;
+      transition: background 0.08s;
+    }
+    .cell:hover:not(.open) { background: var(--tile-hover); }
+    .cell.open { background: var(--tile-open); cursor: default; box-shadow: inset 0 0 0 1px var(--border); }
+    .cell.boom { background: var(--boom); }
+    .cell.wrong { background: var(--wrong); }
+    .n1 { color: #2f6fdb; } .n2 { color: #2e9b57; } .n3 { color: #d9483b; } .n4 { color: #6a3fc1; }
+    .n5 { color: #b5651d; } .n6 { color: #1a9aa0; } .n7 { color: #444; } .n8 { color: #999; }
+    body.dark .n1 { color: #6ea8ff; } body.dark .n2 { color: #5fd38d; } body.dark .n3 { color: #ff7b6e; }
+    body.dark .n4 { color: #b39bff; } body.dark .n7 { color: #ddd; }
+
+    .message { min-height: 28px; margin-top: 12px; text-align: center; font-weight: 600; }
+    .message.win { color: #2e9b57; }
+    .message.lose { color: #d9483b; }
+    .best { margin-top: 4px; text-align: center; color: var(--muted); font-size: 13px; }
+    button { white-space: nowrap; }
+
+    @media (max-width: 480px) {
+      body { padding: 14px 8px 32px; }
+      h1 { font-size: 24px; }
+      .help { font-size: 13px; }
+      .game { padding: 10px; }
+      button { padding: 6px 10px; font-size: 14px; }
+      .stat { font-size: 16px; min-width: 0; }
+      .board-wrap { max-width: calc(100vw - 38px); }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="/games/">← 미니게임 목록</a>
+    <a href="/">홈</a>
+  </div>
+
+  <h1>지뢰찾기</h1>
+  <p class="help">
+    클릭으로 칸을 열고, 우클릭으로 깃발을 꽂아요. 모바일은 길게 누르거나 깃발 모드를 켜세요.<br>
+    숫자 칸을 누르면 주변 깃발 수가 맞을 때 나머지 칸을 한 번에 열어요. 첫 클릭은 항상 안전해요.
+  </p>
+
+  <div class="levels" id="levels">
+    <button data-level="easy">초급 9×9</button>
+    <button data-level="normal">중급 16×16</button>
+    <button data-level="hard">고급 16×30</button>
+  </div>
+
+  <div class="game">
+    <div class="status">
+      <div class="stat" id="mineCount" title="남은 지뢰">💣 0</div>
+      <div class="controls">
+        <button id="flagMode" title="켜면 탭/클릭이 깃발 꽂기가 돼요">🚩 깃발 모드</button>
+        <button id="restart">새 게임</button>
+      </div>
+      <div class="stat right" id="timer" title="경과 시간">⏱ 0</div>
+    </div>
+    <div class="board-wrap">
+      <div class="board" id="board"></div>
+    </div>
+    <div class="message" id="message"></div>
+    <div class="best" id="best"></div>
+  </div>
+
+  <script>
+    // 사이트 다크 모드 설정(쿠키)을 그대로 따라감
+    (function () {
+      var m = document.cookie.match('(^|;) ?theme=([^;]*)(;|$)');
+      var theme = m ? m[2] : null;
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (theme === 'dark' || (theme === null && prefersDark)) document.body.classList.add('dark');
+    })();
+
+    const LEVELS = {
+      easy:   { rows: 9,  cols: 9,  mines: 10, name: '초급' },
+      normal: { rows: 16, cols: 16, mines: 40, name: '중급' },
+      hard:   { rows: 16, cols: 30, mines: 99, name: '고급' },
+    };
+
+    const boardEl = document.getElementById('board');
+    const mineCountEl = document.getElementById('mineCount');
+    const timerEl = document.getElementById('timer');
+    const messageEl = document.getElementById('message');
+    const bestEl = document.getElementById('best');
+    const flagModeBtn = document.getElementById('flagMode');
+
+    let level = localStorage.getItem('minesweeper-level') || 'easy';
+    if (!LEVELS[level]) level = 'easy';
+    let rows, cols, mineTotal, cells, state, openedCount, flagCount, startTime, timerId;
+    let flagMode = false;
+
+    function neighbors(i) {
+      const r = Math.floor(i / cols), c = i % cols, out = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const nr = r + dr, nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) out.push(nr * cols + nc);
+        }
+      }
+      return out;
+    }
+
+    function fitCellSize() {
+      // 화면이 좁으면 칸 크기를 줄이되, 너무 작아지면 가로 스크롤로 넘김
+      const available = Math.min(window.innerWidth - 60, 1000);
+      const size = Math.max(24, Math.min(34, Math.floor((available - (cols - 1) * 2) / cols)));
+      document.documentElement.style.setProperty('--cell', size + 'px');
+    }
+
+    function newGame() {
+      const cfg = LEVELS[level];
+      rows = cfg.rows; cols = cfg.cols; mineTotal = cfg.mines;
+      state = 'ready';
+      openedCount = 0; flagCount = 0;
+      clearInterval(timerId); timerId = null;
+      timerEl.textContent = '⏱ 0';
+      messageEl.textContent = ''; messageEl.className = 'message';
+
+      boardEl.innerHTML = '';
+      boardEl.style.gridTemplateColumns = 'repeat(' + cols + ', var(--cell))';
+      fitCellSize();
+      cells = [];
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < rows * cols; i++) {
+        const el = document.createElement('div');
+        el.className = 'cell';
+        el.dataset.i = i;
+        frag.appendChild(el);
+        cells.push({ mine: false, n: 0, open: false, flag: false, el: el });
+      }
+      boardEl.appendChild(frag);
+
+      document.querySelectorAll('#levels button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.level === level);
+      });
+      updateMineCount();
+      showBest();
+    }
+
+    // 첫 클릭한 칸과 그 주변에는 지뢰를 두지 않음
+    function placeMines(safeIndex) {
+      const banned = new Set([safeIndex].concat(neighbors(safeIndex)));
+      const candidates = [];
+      for (let i = 0; i < cells.length; i++) if (!banned.has(i)) candidates.push(i);
+      for (let k = 0; k < mineTotal; k++) {
+        const j = k + Math.floor(Math.random() * (candidates.length - k));
+        const tmp = candidates[k]; candidates[k] = candidates[j]; candidates[j] = tmp;
+        cells[candidates[k]].mine = true;
+      }
+      cells.forEach(function (cell, i) {
+        cell.n = neighbors(i).filter(function (j) { return cells[j].mine; }).length;
+      });
+    }
+
+    function startTimer() {
+      startTime = Date.now();
+      timerId = setInterval(function () {
+        timerEl.textContent = '⏱ ' + Math.floor((Date.now() - startTime) / 1000);
+      }, 250);
+    }
+
+    function updateMineCount() {
+      mineCountEl.textContent = '💣 ' + (mineTotal - flagCount);
+    }
+
+    function drawCell(cell) {
+      const el = cell.el;
+      el.className = 'cell';
+      el.textContent = '';
+      if (cell.open) {
+        el.classList.add('open');
+        if (cell.mine) el.textContent = '💣';
+        else if (cell.n > 0) { el.textContent = cell.n; el.classList.add('n' + cell.n); }
+      } else if (cell.flag) {
+        el.textContent = '🚩';
+      }
+    }
+
+    function openCell(i) {
+      if (state === 'won' || state === 'lost') return;
+      const cell = cells[i];
+      if (cell.flag || cell.open) return;
+      if (state === 'ready') {
+        placeMines(i);
+        state = 'playing';
+        startTimer();
+      }
+      if (cell.mine) { lose(i); return; }
+
+      // 0인 칸은 주변으로 퍼지면서 연달아 엶
+      const stack = [i];
+      while (stack.length) {
+        const j = stack.pop();
+        const c = cells[j];
+        if (c.open || c.flag) continue;
+        c.open = true;
+        openedCount++;
+        drawCell(c);
+        if (c.n === 0) neighbors(j).forEach(function (k) { if (!cells[k].open) stack.push(k); });
+      }
+      checkWin();
+    }
+
+    // 숫자 칸을 누르면 주변 깃발 수가 맞을 때 나머지 칸을 모두 엶
+    function chord(i) {
+      const cell = cells[i];
+      if (!cell.open || cell.n === 0) return;
+      const around = neighbors(i);
+      const flagged = around.filter(function (j) { return cells[j].flag; }).length;
+      if (flagged !== cell.n) return;
+      around.forEach(function (j) {
+        if (state === 'playing' && !cells[j].open && !cells[j].flag) openCell(j);
+      });
+    }
+
+    function toggleFlag(i) {
+      if (state === 'won' || state === 'lost') return;
+      const cell = cells[i];
+      if (cell.open) return;
+      cell.flag = !cell.flag;
+      flagCount += cell.flag ? 1 : -1;
+      drawCell(cell);
+      updateMineCount();
+    }
+
+    function lose(i) {
+      state = 'lost';
+      clearInterval(timerId);
+      cells.forEach(function (c) {
+        if (c.mine && !c.flag) { c.open = true; drawCell(c); }
+        else if (!c.mine && c.flag) { c.el.classList.add('wrong'); c.el.textContent = '❌'; }
+      });
+      cells[i].el.classList.add('boom');
+      messageEl.textContent = '펑! 지뢰를 밟았어요. 새 게임으로 다시 도전해 보세요.';
+      messageEl.className = 'message lose';
+    }
+
+    function checkWin() {
+      if (state !== 'playing') return;
+      if (openedCount !== rows * cols - mineTotal) return;
+      state = 'won';
+      clearInterval(timerId);
+      const seconds = Math.round((Date.now() - startTime) / 100) / 10;
+      timerEl.textContent = '⏱ ' + Math.floor(seconds);
+      cells.forEach(function (c) { if (c.mine && !c.flag) { c.flag = true; drawCell(c); } });
+      flagCount = mineTotal;
+      updateMineCount();
+
+      const key = 'minesweeper-best-' + level;
+      const best = parseFloat(localStorage.getItem(key));
+      let msg = '성공! ' + seconds + '초 만에 모든 지뢰를 찾았어요.';
+      if (isNaN(best) || seconds < best) {
+        localStorage.setItem(key, seconds);
+        msg += ' 최고 기록이에요!';
+      }
+      messageEl.textContent = msg;
+      messageEl.className = 'message win';
+      showBest();
+    }
+
+    function showBest() {
+      const best = localStorage.getItem('minesweeper-best-' + level);
+      bestEl.textContent = best ? LEVELS[level].name + ' 최고 기록: ' + best + '초' : '';
+    }
+
+    // ---- 입력 처리 ----
+    function cellIndex(target) {
+      const el = target.closest('.cell');
+      return el ? Number(el.dataset.i) : -1;
+    }
+
+    let pressTimer = null, longPressAt = 0;
+
+    boardEl.addEventListener('click', function (e) {
+      const i = cellIndex(e.target);
+      if (i < 0) return;
+      if (Date.now() - longPressAt < 500) return; // 길게 누른 직후의 클릭은 무시
+      if (cells[i].open) chord(i);
+      else if (flagMode) toggleFlag(i);
+      else openCell(i);
+    });
+
+    boardEl.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      const i = cellIndex(e.target);
+      if (i < 0) return;
+      if (Date.now() - longPressAt < 500) return; // 안드로이드에서 길게 누르기와 중복 방지
+      if (cells[i].open) chord(i);
+      else toggleFlag(i);
+    });
+
+    // 터치로 길게 누르면 깃발
+    boardEl.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'touch') return;
+      const i = cellIndex(e.target);
+      if (i < 0) return;
+      clearTimeout(pressTimer);
+      pressTimer = setTimeout(function () {
+        longPressAt = Date.now();
+        if (!cells[i].open) toggleFlag(i);
+        if (navigator.vibrate) navigator.vibrate(30);
+      }, 400);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (type) {
+      boardEl.addEventListener(type, function () { clearTimeout(pressTimer); });
+    });
+
+    document.getElementById('levels').addEventListener('click', function (e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      level = btn.dataset.level;
+      localStorage.setItem('minesweeper-level', level);
+      newGame();
+    });
+
+    document.getElementById('restart').addEventListener('click', newGame);
+
+    flagModeBtn.addEventListener('click', function () {
+      flagMode = !flagMode;
+      flagModeBtn.classList.toggle('active', flagMode);
+    });
+
+    window.addEventListener('resize', fitCellSize);
+
+    newGame();
+  </script>
+</body>
+</html>
