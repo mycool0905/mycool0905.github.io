@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>합계 사각형 | 미니게임</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --text: #222;
+      --muted: #777;
+      --border: #e1e4e8;
+      --accent: #0a59b0;
+      --good: #2e9b57;
+      --bad: #d9483b;
+      --cell: #eef1f5;
+      --neg: #c2410c;
+      --hl: rgba(10, 89, 176, 0.22);
+      --cellsize: 64px;
+    }
+    body.dark {
+      --bg: #171717;
+      --panel: #202124;
+      --text: #f6f6f6;
+      --muted: #aaa;
+      --border: #333;
+      --accent: #4da3ff;
+      --good: #5fd38d;
+      --bad: #ff7b6e;
+      --cell: #2b2e34;
+      --neg: #fb923c;
+      --hl: rgba(77, 163, 255, 0.3);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px 40px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .top { width: 100%; max-width: 1000px; display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 8px; }
+    h1 { margin: 8px 0 4px; font-size: 28px; }
+    .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; text-align: center; line-height: 1.6; }
+
+    button, input {
+      font: inherit;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+    }
+    button { cursor: pointer; white-space: nowrap; }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button.primary, button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .levels { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; justify-content: center; }
+
+    .game {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      max-width: 100%;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 12px;
+    }
+    .timer.low { color: var(--bad); }
+    .target {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .target .label { font-size: 13px; color: var(--muted); }
+    .target .value { font-size: 44px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+
+    .grid {
+      display: grid;
+      gap: 4px;
+      margin: 0 auto;
+      width: max-content;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .cell {
+      width: var(--cellsize);
+      height: var(--cellsize);
+      border-radius: 8px;
+      background: var(--cell);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: calc(var(--cellsize) * 0.4);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      transition: background 0.1s, box-shadow 0.1s;
+    }
+    .cell.neg { color: var(--neg); }
+    .cell.hl { background: var(--hl); box-shadow: inset 0 0 0 2px var(--accent); }
+
+    .answer { display: flex; gap: 8px; justify-content: center; margin-top: 16px; }
+    .answer input { width: 110px; text-align: center; font-size: 18px; }
+
+    .log { min-height: 24px; margin-top: 12px; text-align: center; font-weight: 600; }
+    .log.good { color: var(--good); }
+    .log.bad { color: var(--bad); }
+
+    .reveal { margin-top: 10px; text-align: center; }
+    .reveal p { margin: 4px 0 8px; color: var(--muted); font-size: 13px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 520px; margin: 0 auto; }
+    .chip {
+      font-size: 13px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+    }
+    .chip.on { border-color: var(--accent); color: var(--accent); }
+
+    .overlay { text-align: center; padding: 8px 4px; max-width: 520px; }
+    .overlay h2 { margin: 4px 0 10px; }
+    .rules { text-align: left; font-size: 14px; line-height: 1.7; margin: 10px 0 16px; padding-left: 20px; }
+    .best { margin-top: 10px; color: var(--muted); font-size: 13px; text-align: center; }
+    .hidden { display: none !important; }
+
+    @media (max-width: 480px) {
+      body { padding: 14px 8px 32px; }
+      h1 { font-size: 24px; }
+      .game { padding: 12px; }
+      .target .value { font-size: 36px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="/games/">← 미니게임 목록</a>
+    <a href="/">홈</a>
+  </div>
+
+  <h1>합계 사각형</h1>
+  <p class="sub">숫자판에서 안에 든 숫자의 합이 목표 숫자와 같은 직사각형이 몇 개인지 세어 보세요.</p>
+
+  <div class="levels" id="levels">
+    <button data-level="easy">쉬움 4×4</button>
+    <button data-level="normal">보통 5×5</button>
+    <button data-level="hard">어려움 6×6</button>
+  </div>
+
+  <div class="game">
+    <!-- 시작 화면 -->
+    <div class="overlay" id="startView">
+      <h2>규칙</h2>
+      <ul class="rules">
+        <li>숫자판의 칸을 가로·세로로 이어 붙인 <b>직사각형</b>(1칸짜리, 판 전체 포함) 중에서, 안에 든 숫자의 <b>합이 목표 숫자와 같은 것</b>의 개수를 맞혀요.</li>
+        <li>서로 겹치는 직사각형도 각각 따로 세요.</li>
+        <li>보통·어려움에는 음수도 나와요.</li>
+        <li>문제마다 답은 <b>한 번</b>만 낼 수 있고, 제한 시간은 3분이에요. 모두 5문제예요.</li>
+        <li>답을 내면 정답 직사각형 목록이 나와요. 목록을 누르면 숫자판에 위치가 표시돼요.</li>
+      </ul>
+      <button class="primary" id="startBtn">게임 시작</button>
+      <div class="best" id="bestStart"></div>
+    </div>
+
+    <!-- 게임 화면 -->
+    <div id="playView" class="hidden">
+      <div class="status">
+        <span id="qLabel">문제 1 / 5</span>
+        <span id="scoreLabel">정답 0</span>
+        <span class="timer" id="timerLabel">⏱ 3:00</span>
+      </div>
+      <div class="target">
+        <div class="label">목표 숫자</div>
+        <div class="value" id="targetValue">0</div>
+      </div>
+      <div class="grid" id="grid"></div>
+      <form class="answer" id="answerForm" autocomplete="off" novalidate>
+        <input type="number" id="answerInput" inputmode="numeric" min="0" placeholder="개수" aria-label="직사각형 개수">
+        <button class="primary" type="submit" id="submitBtn">정답 제출</button>
+      </form>
+      <div class="log" id="log"></div>
+      <div class="reveal hidden" id="reveal">
+        <p>정답 직사각형 (누르면 위치 표시)</p>
+        <div class="chips" id="chips"></div>
+        <div style="margin-top:12px"><button class="primary" id="nextBtn">다음 문제</button></div>
+      </div>
+    </div>
+
+    <!-- 결과 화면 -->
+    <div class="overlay hidden" id="endView">
+      <h2>게임 종료</h2>
+      <p id="endText"></p>
+      <button class="primary" id="againBtn">다시 하기</button>
+      <div class="best" id="bestEnd"></div>
+    </div>
+  </div>
+
+  <script>
+    // 사이트 다크 모드 설정(쿠키)을 그대로 따라감
+    (function () {
+      var m = document.cookie.match('(^|;) ?theme=([^;]*)(;|$)');
+      var theme = m ? m[2] : null;
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (theme === 'dark' || (theme === null && prefersDark)) document.body.classList.add('dark');
+    })();
+
+    const LEVELS = {
+      easy:   { n: 4, min: 1,  max: 5, answers: [1, 6],  name: '쉬움' },
+      normal: { n: 5, min: -2, max: 5, answers: [2, 10], name: '보통' },
+      hard:   { n: 6, min: -3, max: 6, answers: [3, 14], name: '어려움' },
+    };
+    const QUESTIONS = 5;
+    const SECONDS = 180;
+
+    const $ = function (id) { return document.getElementById(id); };
+    const gridEl = $('grid');
+
+    let level = localStorage.getItem('rect-sum-level') || 'easy';
+    if (!LEVELS[level]) level = 'easy';
+    let n, grid, target, answerRects, q, correct, timeLeft, timerId, answered, totalTime;
+
+    function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+
+    // 모든 직사각형의 합을 구해서 목표 숫자별로 묶음
+    function allRectsBySum(g) {
+      const size = g.length;
+      const pre = [];
+      for (let r = 0; r <= size; r++) pre.push(new Array(size + 1).fill(0));
+      for (let r = 0; r < size; r++)
+        for (let c = 0; c < size; c++)
+          pre[r + 1][c + 1] = g[r][c] + pre[r][c + 1] + pre[r + 1][c] - pre[r][c];
+      const bySum = new Map();
+      for (let r1 = 0; r1 < size; r1++)
+        for (let r2 = r1; r2 < size; r2++)
+          for (let c1 = 0; c1 < size; c1++)
+            for (let c2 = c1; c2 < size; c2++) {
+              const s = pre[r2 + 1][c2 + 1] - pre[r1][c2 + 1] - pre[r2 + 1][c1] + pre[r1][c1];
+              if (!bySum.has(s)) bySum.set(s, []);
+              bySum.get(s).push([r1, c1, r2, c2]);
+            }
+      return bySum;
+    }
+
+    function makePuzzle() {
+      const cfg = LEVELS[level];
+      for (let attempt = 0; attempt < 500; attempt++) {
+        const g = [];
+        for (let r = 0; r < cfg.n; r++) {
+          const row = [];
+          for (let c = 0; c < cfg.n; c++) row.push(randInt(cfg.min, cfg.max));
+          g.push(row);
+        }
+        const bySum = allRectsBySum(g);
+        const candidates = [];
+        bySum.forEach(function (rects, s) {
+          if (rects.length >= cfg.answers[0] && rects.length <= cfg.answers[1]) candidates.push(s);
+        });
+        if (candidates.length) {
+          const t = candidates[Math.floor(Math.random() * candidates.length)];
+          return { grid: g, target: t, rects: bySum.get(t) };
+        }
+      }
+      throw new Error('문제를 만들지 못했어요');
+    }
+
+    function fitCells() {
+      const avail = Math.min(window.innerWidth - 60, 480);
+      const size = Math.max(40, Math.min(64, Math.floor((avail - (n - 1) * 4) / n)));
+      document.documentElement.style.setProperty('--cellsize', size + 'px');
+    }
+
+    function renderGrid() {
+      gridEl.innerHTML = '';
+      gridEl.style.gridTemplateColumns = 'repeat(' + n + ', var(--cellsize))';
+      fitCells();
+      for (let r = 0; r < n; r++)
+        for (let c = 0; c < n; c++) {
+          const el = document.createElement('div');
+          const v = grid[r][c];
+          el.className = 'cell' + (v < 0 ? ' neg' : '');
+          el.textContent = v < 0 ? '−' + Math.abs(v) : v;
+          gridEl.appendChild(el);
+        }
+    }
+
+    function highlight(rect) {
+      Array.prototype.forEach.call(gridEl.children, function (el, i) {
+        const r = Math.floor(i / n), c = i % n;
+        const on = rect && r >= rect[0] && r <= rect[2] && c >= rect[1] && c <= rect[3];
+        el.classList.toggle('hl', !!on);
+      });
+    }
+
+    function fmtTime(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+    function updateStatus() {
+      $('qLabel').textContent = '문제 ' + q + ' / ' + QUESTIONS;
+      $('scoreLabel').textContent = '정답 ' + correct;
+      $('timerLabel').textContent = '⏱ ' + fmtTime(timeLeft);
+      $('timerLabel').classList.toggle('low', timeLeft <= 20);
+    }
+
+    function setLog(text, kind) {
+      $('log').textContent = text;
+      $('log').className = 'log' + (kind ? ' ' + kind : '');
+    }
+
+    function startGame() {
+      q = 0; correct = 0; totalTime = 0;
+      $('startView').classList.add('hidden');
+      $('endView').classList.add('hidden');
+      $('playView').classList.remove('hidden');
+      nextQuestion();
+    }
+
+    function nextQuestion() {
+      q++;
+      const p = makePuzzle();
+      grid = p.grid; target = p.target; answerRects = p.rects; n = grid.length;
+      answered = false;
+      timeLeft = SECONDS;
+      $('targetValue').textContent = target < 0 ? '−' + Math.abs(target) : target;
+      renderGrid();
+      setLog('');
+      $('reveal').classList.add('hidden');
+      $('answerInput').value = '';
+      $('answerInput').disabled = false;
+      $('submitBtn').disabled = false;
+      $('answerInput').focus();
+      updateStatus();
+      clearInterval(timerId);
+      timerId = setInterval(function () {
+        timeLeft--;
+        updateStatus();
+        if (timeLeft <= 0) finishQuestion(null);
+      }, 1000);
+    }
+
+    function finishQuestion(guess) {
+      if (answered) return;
+      answered = true;
+      clearInterval(timerId);
+      totalTime += SECONDS - timeLeft;
+      $('answerInput').disabled = true;
+      $('submitBtn').disabled = true;
+      const count = answerRects.length;
+      if (guess === null) setLog('시간 종료! 정답은 ' + count + '개예요.', 'bad');
+      else if (guess === count) { correct++; setLog('정답! ' + count + '개 맞아요.', 'good'); }
+      else setLog('아쉬워요. ' + guess + '개가 아니라 ' + count + '개예요.', 'bad');
+      updateStatus();
+
+      const chips = $('chips');
+      chips.innerHTML = '';
+      answerRects.forEach(function (rect, i) {
+        const h = rect[2] - rect[0] + 1, w = rect[3] - rect[1] + 1;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'chip';
+        chip.textContent = (i + 1) + '. ' + (rect[0] + 1) + '행 ' + (rect[1] + 1) + '열부터 ' + h + '×' + w;
+        chip.addEventListener('click', function () {
+          const wasOn = chip.classList.contains('on');
+          chips.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('on'); });
+          if (!wasOn) chip.classList.add('on');
+          highlight(wasOn ? null : rect);
+        });
+        chip.addEventListener('mouseenter', function () { highlight(rect); });
+        chip.addEventListener('mouseleave', function () {
+          const on = chips.querySelector('.chip.on');
+          highlight(on ? answerRects[Array.prototype.indexOf.call(chips.children, on)] : null);
+        });
+        chips.appendChild(chip);
+      });
+      $('nextBtn').textContent = q < QUESTIONS ? '다음 문제' : '결과 보기';
+      $('reveal').classList.remove('hidden');
+    }
+
+    function finishGame() {
+      $('playView').classList.add('hidden');
+      $('endView').classList.remove('hidden');
+      const key = 'rect-sum-best-' + level;
+      const best = JSON.parse(localStorage.getItem(key) || 'null');
+      let text = LEVELS[level].name + ' 난이도에서 ' + QUESTIONS + '문제 중 ' + correct + '문제를 맞혔어요. (걸린 시간 ' + fmtTime(totalTime) + ')';
+      if (!best || correct > best.correct || (correct === best.correct && totalTime < best.time)) {
+        localStorage.setItem(key, JSON.stringify({ correct: correct, time: totalTime }));
+        text += ' 최고 기록이에요!';
+      }
+      $('endText').textContent = text;
+      showBest();
+    }
+
+    function showBest() {
+      const best = JSON.parse(localStorage.getItem('rect-sum-best-' + level) || 'null');
+      const t = best ? LEVELS[level].name + ' 최고 기록: ' + best.correct + ' / ' + QUESTIONS + ' (' + fmtTime(best.time) + ')' : '';
+      $('bestStart').textContent = t;
+      $('bestEnd').textContent = t;
+    }
+
+    function setLevel(lv) {
+      level = lv;
+      localStorage.setItem('rect-sum-level', level);
+      document.querySelectorAll('#levels button').forEach(function (b) {
+        b.classList.toggle('active', b.dataset.level === level);
+      });
+      // 게임 도중에 난이도를 바꾸면 처음 화면으로 돌아감
+      clearInterval(timerId);
+      $('playView').classList.add('hidden');
+      $('endView').classList.add('hidden');
+      $('startView').classList.remove('hidden');
+      showBest();
+    }
+
+    $('answerForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const v = $('answerInput').value.trim();
+      if (v === '' || !/^\d+$/.test(v)) { setLog('0 이상의 정수로 답해 주세요.', 'bad'); return; }
+      finishQuestion(parseInt(v, 10));
+    });
+    $('nextBtn').addEventListener('click', function () {
+      if (q < QUESTIONS) nextQuestion(); else finishGame();
+    });
+    $('startBtn').addEventListener('click', startGame);
+    $('againBtn').addEventListener('click', startGame);
+    $('levels').addEventListener('click', function (e) {
+      const b = e.target.closest('button');
+      if (b) setLevel(b.dataset.level);
+    });
+    window.addEventListener('resize', function () { if (n) fitCells(); });
+
+    setLevel(level);
+  </script>
+</body>
+</html>
