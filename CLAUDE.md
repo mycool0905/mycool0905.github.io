@@ -43,6 +43,10 @@
 ## 작업 규칙
 
 - `master`에 push하면 바로 배포돼요. 작업은 브랜치에서 하고 PR로 합쳐요.
+- PR은 GitHub CLI로 만들어요. `gh`는 `C:\Program Files\GitHub CLI\gh.exe`에 설치되어 있고 `mycool0905` 계정으로 로그인되어 있어요(git push 인증도 `gh`가 처리).
+  - `gh`가 git을 찾지 못하면 PATH에 `C:\Program Files\Git\cmd`를 먼저 넣어요.
+  - 예: `gh pr create --base master --head <브랜치> --title "..." --body-file <파일>`
+  - 제목·본문은 한국어로 쓰고, 본문에는 요약·변경 사항·검증한 것/못 한 것을 적어요.
 - `.gitignore`에 `/_posts/`가 들어 있어서 새 글 파일은 `git add -f`로 추가해야 해요(기존 글은 이미 추적 중이라 영향 없음).
 - 기존 글(`_posts`)의 주소는 외부 링크·검색 노출이 있으니 permalink를 바꾸지 않아요.
 - 사용자와는 한국어로 소통해요.
