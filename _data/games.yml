@@ -1,0 +1,7 @@
+# 미니게임 목록
+# 새 게임을 추가하면 여기에 한 항목만 더 적으면 /games/ 페이지에 카드가 생겨요.
+- title: 지뢰찾기
+  description: 숫자 힌트로 지뢰 위치를 추리해서 모든 안전한 칸을 열어 보세요.
+  url: /games/minesweeper/
+  icon: "💣"
+  tags: [퍼즐, PC·모바일]
