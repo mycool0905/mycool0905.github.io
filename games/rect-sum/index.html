@@ -14,10 +14,11 @@
       --accent: #0a59b0;
       --good: #2e9b57;
       --bad: #d9483b;
-      --cell: #eef1f5;
+      --cell: #e6ebf2;
+      --blank: #f4f6f9;
       --neg: #c2410c;
       --hl: rgba(10, 89, 176, 0.22);
-      --cellsize: 64px;
+      --cellsize: 60px;
     }
     body.dark {
       --bg: #171717;
@@ -28,7 +29,8 @@
       --accent: #4da3ff;
       --good: #5fd38d;
       --bad: #ff7b6e;
-      --cell: #2b2e34;
+      --cell: #30343b;
+      --blank: #26292e;
       --neg: #fb923c;
       --hl: rgba(77, 163, 255, 0.3);
     }
@@ -83,10 +85,7 @@
       margin-bottom: 12px;
     }
     .timer.low { color: var(--bad); }
-    .target {
-      text-align: center;
-      margin-bottom: 14px;
-    }
+    .target { text-align: center; margin-bottom: 14px; }
     .target .label { font-size: 13px; color: var(--muted); }
     .target .value { font-size: 44px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 
@@ -111,6 +110,8 @@
       font-variant-numeric: tabular-nums;
       transition: background 0.1s, box-shadow 0.1s;
     }
+    .cell.blank { background: var(--blank); box-shadow: inset 0 0 0 1px var(--border); }
+    .cell.out { visibility: hidden; }
     .cell.neg { color: var(--neg); }
     .cell.hl { background: var(--hl); box-shadow: inset 0 0 0 2px var(--accent); }
 
@@ -160,9 +161,9 @@
   <p class="sub">숫자판에서 안에 든 숫자의 합이 목표 숫자와 같은 직사각형이 몇 개인지 세어 보세요.</p>
 
   <div class="levels" id="levels">
-    <button data-level="easy">쉬움 4×4</button>
-    <button data-level="normal">보통 5×5</button>
-    <button data-level="hard">어려움 6×6</button>
+    <button data-level="easy">쉬움</button>
+    <button data-level="normal">보통</button>
+    <button data-level="hard">어려움</button>
   </div>
 
   <div class="game">
@@ -170,9 +171,11 @@
     <div class="overlay" id="startView">
       <h2>규칙</h2>
       <ul class="rules">
-        <li>숫자판의 칸을 가로·세로로 이어 붙인 <b>직사각형</b>(1칸짜리, 판 전체 포함) 중에서, 안에 든 숫자의 <b>합이 목표 숫자와 같은 것</b>의 개수를 맞혀요.</li>
-        <li>서로 겹치는 직사각형도 각각 따로 세요.</li>
-        <li>보통·어려움에는 음수도 나와요.</li>
+        <li>숫자판의 모양과 숫자 배치는 문제마다 랜덤이에요. 꽉 찬 판, 울퉁불퉁한 판, 빈칸이 대부분인 판, 같은 숫자만 있는 판 등이 나와요.</li>
+        <li>판 안의 칸을 가로·세로로 이어 붙인 <b>직사각형</b>(1칸짜리 포함) 중에서, 안에 든 숫자의 <b>합이 목표 숫자와 같은 것</b>의 개수를 맞혀요.</li>
+        <li>직사각형은 <b>판 안의 칸으로만</b> 이루어져야 해요. 판 밖으로 삐져나가면 세지 않아요.</li>
+        <li>숫자가 없는 <b>빈칸은 0</b>으로 계산해요.</li>
+        <li>서로 겹치는 직사각형도 각각 따로 세요. 보통·어려움에는 큰 수와 음수도 나와요.</li>
         <li>문제마다 답은 <b>한 번</b>만 낼 수 있고, 제한 시간은 3분이에요. 모두 5문제예요.</li>
         <li>답을 내면 정답 직사각형 목록이 나와요. 목록을 누르면 숫자판에 위치가 표시돼요.</li>
       </ul>
@@ -222,37 +225,144 @@
       if (theme === 'dark' || (theme === null && prefersDark)) document.body.classList.add('dark');
     })();
 
+    // rows/cols: 판을 감싸는 상자 크기 범위, styles: 나올 수 있는 숫자 배치 유형,
+    // big: dense 유형에서 10~25 큰 수가 나올 확률, answers: 정답 개수 범위
     const LEVELS = {
-      easy:   { n: 4, min: 1,  max: 5, answers: [1, 6],  name: '쉬움' },
-      normal: { n: 5, min: -2, max: 5, answers: [2, 10], name: '보통' },
-      hard:   { n: 6, min: -3, max: 6, answers: [3, 14], name: '어려움' },
+      easy:   { rows: [3, 5], cols: [3, 6],  styles: ['dense', 'sparse', 'uniform'],          big: 0,    answers: [1, 6],  name: '쉬움' },
+      normal: { rows: [4, 7], cols: [4, 8],  styles: ['dense', 'sparse', 'uniform', 'mixed'], big: 0.06, answers: [2, 10], name: '보통' },
+      hard:   { rows: [5, 8], cols: [6, 10], styles: ['dense', 'sparse', 'uniform', 'mixed'], big: 0.1,  answers: [3, 15], name: '어려움' },
     };
+    // 숫자 배치 유형: blank는 판 안 빈칸 비율 범위
+    const STYLES = {
+      dense:   { blank: [0, 0.05] },     // 1~9로 거의 꽉 참 (가끔 큰 수)
+      sparse:  { blank: [0.7, 0.88] },   // 대부분 빈칸, 작은 수 몇 개
+      uniform: { blank: [0, 0.1] },      // 같은 숫자로 가득 참
+      mixed:   { blank: [0.15, 0.3] },   // 음수 섞임
+    };
+    // 판 모양: full 꽉 찬 직사각형, blob 울퉁불퉁, blocks 사각형 블록 이어 붙이기
+    const SHAPES = [['full', 0.25], ['blob', 0.4], ['blocks', 0.35]];
     const QUESTIONS = 5;
     const SECONDS = 180;
+    const OUT = 'out';   // 판 밖 칸
+    const BLANK = null;  // 판 안 빈칸 (0으로 계산)
 
     const $ = function (id) { return document.getElementById(id); };
     const gridEl = $('grid');
 
     let level = localStorage.getItem('rect-sum-level') || 'easy';
     if (!LEVELS[level]) level = 'easy';
-    let n, grid, target, answerRects, q, correct, timeLeft, timerId, answered, totalTime;
+    let rows = 0, cols = 0, grid, target, answerRects, q, correct, timeLeft, timerId, answered, totalTime;
 
     function randInt(min, max) { return min + Math.floor(Math.random() * (max - min + 1)); }
+    function randFloat(range) { return range[0] + Math.random() * (range[1] - range[0]); }
 
-    // 모든 직사각형의 합을 구해서 목표 숫자별로 묶음
+    function pickWeighted(list) {
+      let x = Math.random() * list.reduce(function (s, it) { return s + it[1]; }, 0);
+      for (let i = 0; i < list.length; i++) { x -= list[i][1]; if (x < 0) return list[i][0]; }
+      return list[list.length - 1][0];
+    }
+
+    function emptyMask(R, C) {
+      const mask = [];
+      for (let r = 0; r < R; r++) mask.push(new Array(C).fill(false));
+      return mask;
+    }
+
+    // 판 칸이 모두 이어져 있고, 상자의 모든 행·열을 한 칸 이상 쓰는지 확인
+    function isGoodShape(mask) {
+      const R = mask.length, C = mask[0].length;
+      const rowUsed = mask.every(function (row) { return row.some(Boolean); });
+      const colUsed = mask[0].every(function (_, c) { return mask.some(function (row) { return row[c]; }); });
+      if (!rowUsed || !colUsed) return false;
+      let total = 0, start = null;
+      for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) if (mask[r][c]) { total++; if (!start) start = [r, c]; }
+      const seen = emptyMask(R, C), stack = [start];
+      seen[start[0]][start[1]] = true;
+      let count = 0;
+      while (stack.length) {
+        const p = stack.pop(); count++;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) {
+          const nr = p[0] + d[0], nc = p[1] + d[1];
+          if (nr >= 0 && nr < R && nc >= 0 && nc < C && mask[nr][nc] && !seen[nr][nc]) { seen[nr][nc] = true; stack.push([nr, nc]); }
+        });
+      }
+      return count === total && total >= 4;
+    }
+
+    // 한 칸에서 시작해 이웃 칸을 무작위로 붙여 나가며 울퉁불퉁한 모양을 만듦
+    function blobShape(R, C) {
+      const want = Math.max(4, Math.round(R * C * randFloat([0.55, 0.85])));
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const mask = emptyMask(R, C);
+      const inside = [[randInt(0, R - 1), randInt(0, C - 1)]];
+      mask[inside[0][0]][inside[0][1]] = true;
+      let guard = 0;
+      while (inside.length < want && guard++ < 10000) {
+        const base = inside[Math.floor(Math.random() * inside.length)];
+        const d = dirs[Math.floor(Math.random() * 4)];
+        const nr = base[0] + d[0], nc = base[1] + d[1];
+        if (nr < 0 || nr >= R || nc < 0 || nc >= C || mask[nr][nc]) continue;
+        mask[nr][nc] = true;
+        inside.push([nr, nc]);
+      }
+      return mask;
+    }
+
+    // 크기가 제각각인 사각형 블록 2~4개를 겹치거나 이어 붙인 모양
+    function blocksShape(R, C) {
+      const mask = emptyMask(R, C);
+      const k = randInt(2, 4);
+      for (let i = 0; i < k; i++) {
+        const h = randInt(1, Math.max(1, Math.ceil(R * 0.7)));
+        const w = randInt(1, Math.max(1, Math.ceil(C * 0.6)));
+        const r0 = randInt(0, R - h), c0 = randInt(0, C - w);
+        for (let r = r0; r < r0 + h; r++) for (let c = c0; c < c0 + w; c++) mask[r][c] = true;
+      }
+      return mask;
+    }
+
+    function makeShape(R, C) {
+      const kind = pickWeighted(SHAPES);
+      for (let attempt = 0; attempt < 200; attempt++) {
+        let mask;
+        if (kind === 'full') { mask = emptyMask(R, C); mask.forEach(function (row) { row.fill(true); }); }
+        else if (kind === 'blob') mask = blobShape(R, C);
+        else mask = blocksShape(R, C);
+        if (isGoodShape(mask)) return mask;
+      }
+      return null;
+    }
+
+    // 숫자 배치 유형에 따라 칸 하나의 값을 정함
+    function makeValueFn(style, cfg) {
+      if (style === 'sparse') return function () { return randInt(1, 3); };
+      if (style === 'uniform') { const v = randInt(1, 3); return function () { return v; }; }
+      // 0은 빈칸으로만 나타내서 숫자 0과 헷갈리지 않게 함
+      if (style === 'mixed') return function () { const v = randInt(-3, 5); return v >= 0 ? v + 1 : v; };
+      return function () { return Math.random() < cfg.big ? randInt(10, 25) : randInt(1, 9); };
+    }
+
+    // 판 안에 완전히 들어가는 모든 직사각형의 합을 구해서 목표 숫자별로 묶음
     function allRectsBySum(g) {
-      const size = g.length;
-      const pre = [];
-      for (let r = 0; r <= size; r++) pre.push(new Array(size + 1).fill(0));
-      for (let r = 0; r < size; r++)
-        for (let c = 0; c < size; c++)
-          pre[r + 1][c + 1] = g[r][c] + pre[r][c + 1] + pre[r + 1][c] - pre[r][c];
+      const R = g.length, C = g[0].length;
+      const pre = [], inPre = [];
+      for (let r = 0; r <= R; r++) { pre.push(new Array(C + 1).fill(0)); inPre.push(new Array(C + 1).fill(0)); }
+      for (let r = 0; r < R; r++)
+        for (let c = 0; c < C; c++) {
+          const v = g[r][c];
+          const isIn = v !== OUT;
+          const val = isIn && v !== BLANK ? v : 0;
+          pre[r + 1][c + 1] = val + pre[r][c + 1] + pre[r + 1][c] - pre[r][c];
+          inPre[r + 1][c + 1] = (isIn ? 1 : 0) + inPre[r][c + 1] + inPre[r + 1][c] - inPre[r][c];
+        }
+      const area = function (P, r1, c1, r2, c2) { return P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1]; };
       const bySum = new Map();
-      for (let r1 = 0; r1 < size; r1++)
-        for (let r2 = r1; r2 < size; r2++)
-          for (let c1 = 0; c1 < size; c1++)
-            for (let c2 = c1; c2 < size; c2++) {
-              const s = pre[r2 + 1][c2 + 1] - pre[r1][c2 + 1] - pre[r2 + 1][c1] + pre[r1][c1];
+      for (let r1 = 0; r1 < R; r1++)
+        for (let r2 = r1; r2 < R; r2++)
+          for (let c1 = 0; c1 < C; c1++)
+            for (let c2 = c1; c2 < C; c2++) {
+              if (area(inPre, r1, c1, r2, c2) !== (r2 - r1 + 1) * (c2 - c1 + 1)) continue; // 판 밖 칸 포함
+              const s = area(pre, r1, c1, r2, c2);
               if (!bySum.has(s)) bySum.set(s, []);
               bySum.get(s).push([r1, c1, r2, c2]);
             }
@@ -262,12 +372,25 @@
     function makePuzzle() {
       const cfg = LEVELS[level];
       for (let attempt = 0; attempt < 500; attempt++) {
+        const R = randInt(cfg.rows[0], cfg.rows[1]);
+        const C = randInt(cfg.cols[0], cfg.cols[1]);
+        const mask = makeShape(R, C);
+        if (!mask) continue;
+        const style = cfg.styles[Math.floor(Math.random() * cfg.styles.length)];
+        const blankRate = randFloat(STYLES[style].blank);
+        const valueOf = makeValueFn(style, cfg);
         const g = [];
-        for (let r = 0; r < cfg.n; r++) {
+        let numbered = 0;
+        for (let r = 0; r < R; r++) {
           const row = [];
-          for (let c = 0; c < cfg.n; c++) row.push(randInt(cfg.min, cfg.max));
+          for (let c = 0; c < C; c++) {
+            if (!mask[r][c]) row.push(OUT);
+            else if (Math.random() < blankRate) row.push(BLANK);
+            else { row.push(valueOf()); numbered++; }
+          }
           g.push(row);
         }
+        if (numbered < 2) continue;
         const bySum = allRectsBySum(g);
         const candidates = [];
         bySum.forEach(function (rects, s) {
@@ -275,7 +398,7 @@
         });
         if (candidates.length) {
           const t = candidates[Math.floor(Math.random() * candidates.length)];
-          return { grid: g, target: t, rects: bySum.get(t) };
+          return { grid: g, target: t, rects: bySum.get(t), style: style };
         }
       }
       throw new Error('문제를 만들지 못했어요');
@@ -283,27 +406,31 @@
 
     function fitCells() {
       const avail = Math.min(window.innerWidth - 60, 480);
-      const size = Math.max(40, Math.min(64, Math.floor((avail - (n - 1) * 4) / n)));
+      const size = Math.max(28, Math.min(60, Math.floor((avail - (cols - 1) * 4) / cols)));
       document.documentElement.style.setProperty('--cellsize', size + 'px');
     }
 
     function renderGrid() {
       gridEl.innerHTML = '';
-      gridEl.style.gridTemplateColumns = 'repeat(' + n + ', var(--cellsize))';
+      gridEl.style.gridTemplateColumns = 'repeat(' + cols + ', var(--cellsize))';
       fitCells();
-      for (let r = 0; r < n; r++)
-        for (let c = 0; c < n; c++) {
+      for (let r = 0; r < rows; r++)
+        for (let c = 0; c < cols; c++) {
           const el = document.createElement('div');
           const v = grid[r][c];
-          el.className = 'cell' + (v < 0 ? ' neg' : '');
-          el.textContent = v < 0 ? '−' + Math.abs(v) : v;
+          if (v === OUT) el.className = 'cell out';
+          else if (v === BLANK) el.className = 'cell blank';
+          else {
+            el.className = 'cell' + (v < 0 ? ' neg' : '');
+            el.textContent = v < 0 ? '−' + Math.abs(v) : v;
+          }
           gridEl.appendChild(el);
         }
     }
 
     function highlight(rect) {
       Array.prototype.forEach.call(gridEl.children, function (el, i) {
-        const r = Math.floor(i / n), c = i % n;
+        const r = Math.floor(i / cols), c = i % cols;
         const on = rect && r >= rect[0] && r <= rect[2] && c >= rect[1] && c <= rect[3];
         el.classList.toggle('hl', !!on);
       });
@@ -334,7 +461,8 @@
     function nextQuestion() {
       q++;
       const p = makePuzzle();
-      grid = p.grid; target = p.target; answerRects = p.rects; n = grid.length;
+      grid = p.grid; target = p.target; answerRects = p.rects;
+      rows = grid.length; cols = grid[0].length;
       answered = false;
       timeLeft = SECONDS;
       $('targetValue').textContent = target < 0 ? '−' + Math.abs(target) : target;
@@ -442,7 +570,7 @@
       const b = e.target.closest('button');
       if (b) setLevel(b.dataset.level);
     });
-    window.addEventListener('resize', function () { if (n) fitCells(); });
+    window.addEventListener('resize', function () { if (cols) fitCells(); });
 
     setLevel(level);
   </script>
