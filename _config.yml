@@ -31,8 +31,8 @@ plainwhite:
       url: /
     - title: 미니게임
       url: /games/
-    - title: Archive
-      url: /archive/
+    - title: Study
+      url: /study/
 
   # generate social links in footer
   social_links:

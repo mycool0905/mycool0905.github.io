@@ -135,6 +135,9 @@
     .overlay p { margin: 6px 0; line-height: 1.6; }
     .rules { text-align: left; font-size: 14px; line-height: 1.7; margin: 10px 0 16px; padding-left: 20px; }
     .best { margin-top: 10px; color: var(--muted); font-size: 13px; text-align: center; }
+    .settings { display: flex; gap: 14px; justify-content: center; margin: 0 0 16px; font-size: 14px; }
+    .settings label { display: flex; align-items: center; gap: 6px; }
+    .settings select { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); cursor: pointer; }
     .hidden { display: none !important; }
 
     @media (max-width: 480px) {
@@ -163,9 +166,18 @@
         <li>세 장을 골랐을 때 세 속성이 <b>각각</b> 모두 같거나 모두 다르면 <b>합</b>이에요. <b>+1점</b></li>
         <li>합이 아니거나 이미 찾은 합을 고르면 <b>−1점</b>이에요.</li>
         <li>남은 합이 더 없다고 생각하면 <b>결!</b>을 누르세요. 맞으면 <b>+3점</b>, 틀리면 <b>−1점</b>이에요.</li>
-        <li>라운드당 60초, 모두 5라운드예요. 시간이 다 되면 놓친 합을 보여 줘요.</li>
+        <li>시간 제한은 없어요. 도저히 못 찾겠으면 <b>포기</b>를 눌러 다음 라운드로 넘어가요. 점수 변화는 없고, 놓친 합을 보여 줘요.</li>
         <li>키보드: 숫자 1~9로 타일 선택, 스페이스바로 결!</li>
       </ul>
+      <div class="settings">
+        <label>라운드 수
+          <select id="roundSelect">
+            <option value="3">3라운드</option>
+            <option value="5">5라운드</option>
+            <option value="10">10라운드</option>
+          </select>
+        </label>
+      </div>
       <button class="primary" id="startBtn">게임 시작</button>
       <div class="best" id="bestStart"></div>
     </div>
@@ -175,11 +187,12 @@
       <div class="status">
         <span id="roundLabel">라운드 1 / 5</span>
         <span id="scoreLabel">점수 0</span>
-        <span class="timer" id="timerLabel">⏱ 60</span>
+        <span class="timer" id="timerLabel" title="지난 시간">⏱ 0:00</span>
       </div>
       <div class="board" id="board"></div>
       <div class="actions">
         <button class="primary gyeol" id="gyeolBtn">결!</button>
+        <button id="giveUpBtn">포기</button>
       </div>
       <div class="log" id="log"></div>
       <div class="found" id="found"></div>
@@ -208,9 +221,11 @@
       if (theme === 'dark' || (theme === null && prefersDark)) document.body.classList.add('dark');
     })();
 
-    const ROUNDS = 5;
-    const ROUND_SECONDS = 60;
-    const BEST_KEY = 'samhap-best';
+    // 라운드 수는 시작 전에 고름. 최고 기록은 라운드 수별로 따로 저장
+    const ROUND_OPTIONS = [3, 5, 10];
+    let rounds = parseInt(localStorage.getItem('samhap-rounds'), 10);
+    if (ROUND_OPTIONS.indexOf(rounds) < 0) rounds = 5;
+    const bestKey = function () { return 'samhap-best-' + rounds; };
 
     const SHAPES = ['circle', 'triangle', 'square'];
     const COLORS = { red: '#e5484d', yellow: '#f5b301', blue: '#2f80ed' };
@@ -225,7 +240,7 @@
     const $ = function (id) { return document.getElementById(id); };
     const boardEl = $('board');
 
-    let round, score, tiles, haps, found, selected, timeLeft, timerId, busy, playing;
+    let round, score, tiles, haps, found, selected, elapsed, timerId, busy, playing;
 
     // 각 속성이 세 장 모두 같거나 모두 다르면 합
     function isHap(a, b, c) {
@@ -287,10 +302,9 @@
     }
 
     function updateStatus() {
-      $('roundLabel').textContent = '라운드 ' + round + ' / ' + ROUNDS;
+      $('roundLabel').textContent = '라운드 ' + round + ' / ' + rounds;
       $('scoreLabel').textContent = '점수 ' + score;
-      $('timerLabel').textContent = '⏱ ' + timeLeft;
-      $('timerLabel').classList.toggle('low', timeLeft <= 10);
+      $('timerLabel').textContent = '⏱ ' + Math.floor(elapsed / 60) + ':' + String(elapsed % 60).padStart(2, '0');
     }
 
     function renderFound(missed) {
@@ -311,10 +325,17 @@
     }
 
     function startGame() {
-      round = 0; score = 0;
+      round = 0; score = 0; elapsed = 0;
       $('startView').classList.add('hidden');
       $('endView').classList.add('hidden');
       $('playView').classList.remove('hidden');
+      // 시간 제한 없음: 라운드를 푸는 동안 지난 시간만 셈
+      clearInterval(timerId);
+      timerId = setInterval(function () {
+        if (!playing) return;
+        elapsed++;
+        updateStatus();
+      }, 1000);
       nextRound();
     }
 
@@ -332,20 +353,14 @@
       selected = [];
       busy = false;
       playing = true;
-      timeLeft = ROUND_SECONDS;
       renderBoard();
       renderFound();
       setLog('');
       boardEl.classList.remove('locked');
       $('gyeolBtn').disabled = false;
+      $('giveUpBtn').disabled = false;
       $('roundEnd').classList.add('hidden');
       updateStatus();
-      clearInterval(timerId);
-      timerId = setInterval(function () {
-        timeLeft--;
-        updateStatus();
-        if (timeLeft <= 0) endRound('time');
-      }, 1000);
     }
 
     function selectTile(i) {
@@ -404,13 +419,18 @@
       }
     }
 
+    function giveUp() {
+      if (!playing || busy) return;
+      endRound('giveup');
+    }
+
     function endRound(reason) {
       playing = false;
-      clearInterval(timerId);
       selected.forEach(function (i) { tileEl(i).classList.remove('selected'); });
       selected = [];
       boardEl.classList.add('locked');
       $('gyeolBtn').disabled = true;
+      $('giveUpBtn').disabled = true;
 
       const missed = haps.filter(function (h) { return !found.has(keyOf(h)); });
       missed.forEach(function (h) { h.forEach(function (i) { tileEl(i).classList.add('missed'); }); });
@@ -421,21 +441,22 @@
         setLog('결! 남은 합이 없어요. +3', 'good');
         text = '이번 판의 합 ' + haps.length + '개를 모두 찾았어요.';
       } else {
-        setLog('시간 종료!', 'bad');
-        text = '합 ' + haps.length + '개 중 ' + found.size + '개를 찾았어요.' + (missed.length ? ' 놓친 합은 주황색으로 표시했어요.' : ' 결!을 외쳤다면 +3점이었어요.');
+        setLog('포기했어요.', 'bad');
+        text = '합 ' + haps.length + '개 중 ' + found.size + '개를 찾았어요.' + (missed.length ? ' 놓친 합은 주황색으로 표시했어요.' : ' 남은 합이 없었으니 결!을 외쳤다면 +3점이었어요.');
       }
       $('roundEndText').textContent = text;
-      $('nextBtn').textContent = round < ROUNDS ? '다음 라운드' : '결과 보기';
+      $('nextBtn').textContent = round < rounds ? '다음 라운드' : '결과 보기';
       $('roundEnd').classList.remove('hidden');
     }
 
     function finishGame() {
+      clearInterval(timerId);
       $('playView').classList.add('hidden');
       $('endView').classList.remove('hidden');
-      const best = parseInt(localStorage.getItem(BEST_KEY), 10);
-      let text = '최종 점수는 ' + score + '점이에요.';
+      const best = parseInt(localStorage.getItem(bestKey()), 10);
+      let text = rounds + '라운드 최종 점수는 ' + score + '점이에요. (걸린 시간 ' + $('timerLabel').textContent.replace('⏱ ', '') + ')';
       if (isNaN(best) || score > best) {
-        localStorage.setItem(BEST_KEY, score);
+        localStorage.setItem(bestKey(), score);
         text += ' 최고 기록이에요!';
       }
       $('endText').textContent = text;
@@ -443,8 +464,8 @@
     }
 
     function showBest() {
-      const best = localStorage.getItem(BEST_KEY);
-      const t = best !== null ? '최고 기록: ' + best + '점' : '';
+      const best = localStorage.getItem(bestKey());
+      const t = best !== null ? rounds + '라운드 최고 기록: ' + best + '점' : '';
       $('bestStart').textContent = t;
       $('bestEnd').textContent = t;
     }
@@ -454,10 +475,17 @@
       if (el) selectTile(Number(el.dataset.i));
     });
     $('gyeolBtn').addEventListener('click', callGyeol);
+    $('giveUpBtn').addEventListener('click', giveUp);
     $('startBtn').addEventListener('click', startGame);
     $('againBtn').addEventListener('click', startGame);
     $('nextBtn').addEventListener('click', function () {
-      if (round < ROUNDS) nextRound(); else finishGame();
+      if (round < rounds) nextRound(); else finishGame();
+    });
+    $('roundSelect').value = String(rounds);
+    $('roundSelect').addEventListener('change', function () {
+      rounds = parseInt($('roundSelect').value, 10);
+      localStorage.setItem('samhap-rounds', rounds);
+      showBest();
     });
     document.addEventListener('keydown', function (e) {
       if (!playing) return;

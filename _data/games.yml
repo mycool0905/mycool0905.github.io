@@ -12,7 +12,7 @@
   icon: "🔺"
   tags: [순발력, 관찰력, PC/모바일]
 
-- title: 목표 숫자 만들기
+- title: 합계 사각형
   description: 숫자판에서 합이 목표 숫자와 같은 직사각형이 몇 개인지 세어 보세요.
   url: /games/rect-sum/
   icon: "🔢"

@@ -8,7 +8,9 @@
 | --- | --- | --- |
 | 프로필 (메인) | `/` | `index.md` |
 | 미니게임 목록 | `/games/` | `games/index.html` + `_data/games.yml` |
-| Archive (예전 블로그 글) | `/archive/` | `archive.html` (`layout: home`이 `_posts` 목록을 그림) |
+| Study (예전 블로그 글) | `/study/` | `study.html` (`layout: home`이 `_posts` 목록을 그림) |
+
+- 예전 주소 `/archive/`는 `archive.html`이 `/study/`로 바로 넘겨 줘요(외부 링크 보호용). 지우지 않아요.
 
 - 왼쪽 사이드바 메뉴는 `_config.yml`의 `plainwhite.navigation`에서 정해요.
 - 테마는 `remote_theme: thelehhman/plainwhite-jekyll`이고, `_layouts`, `_includes`, `_sass`, `assets`에 있는 파일이 테마 파일을 덮어써요. 화면을 바꿀 땐 이 로컬 파일을 고쳐요.
