@@ -4,16 +4,16 @@
   description: 숫자 힌트로 지뢰 위치를 추리해서 모든 안전한 칸을 열어 보세요.
   url: /games/minesweeper/
   icon: "💣"
-  tags: [퍼즐, PC·모바일]
+  tags: [퍼즐, PC/모바일]
 
 - title: 삼합
-  description: 모양·색·배경이 모두 같거나 모두 다른 세 장을 찾고, 더 없으면 "결!"을 외치세요.
+  description: 모양, 색, 배경이 각각 모두 같거나 모두 다른 세 장을 찾고, 더 없으면 "결!"을 외치세요.
   url: /games/samhap/
   icon: "🔺"
-  tags: [순발력, 관찰력, PC·모바일]
+  tags: [순발력, 관찰력, PC/모바일]
 
 - title: 합계 사각형
   description: 숫자판에서 합이 목표 숫자와 같은 직사각형이 몇 개인지 세어 보세요.
   url: /games/rect-sum/
   icon: "🔢"
-  tags: [계산, 퍼즐, PC·모바일]
+  tags: [계산, 퍼즐, PC/모바일]
