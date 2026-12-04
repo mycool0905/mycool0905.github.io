@@ -9,7 +9,8 @@ permalink: /games/
 <ul class="game-list">
   {%- for game in site.data.games -%}
   <li>
-    <a class="game-card" href="{{ game.url | relative_url }}">
+    {%- comment -%} 배포할 때마다 바뀌는 v 값을 붙여서, 배포 직후에도 브라우저가 예전 게임 파일을 쓰지 않게 함 {%- endcomment -%}
+    <a class="game-card" href="{{ game.url | relative_url }}?v={{ site.time | date: '%s' }}">
       <span class="game-icon" aria-hidden="true">{{ game.icon }}</span>
       <span class="game-info">
         <strong class="game-title">{{ game.title }}</strong>
