@@ -47,6 +47,7 @@
   - `gh`가 git을 찾지 못하면 PATH에 `C:\Program Files\Git\cmd`를 먼저 넣어요.
   - 예: `gh pr create --base master --head <브랜치> --title "..." --body-file <파일>`
   - 제목·본문은 한국어로 쓰고, 본문에는 요약·변경 사항·검증한 것/못 한 것을 적어요.
+  - 검증을 마치고 PR을 만들면 따로 묻지 않고 바로 머지(`gh pr merge --merge --delete-branch`)하고, GitHub Pages 빌드가 성공했는지와 실제 사이트에 반영됐는지까지 확인해요. 검증에 실패했거나 확인 못 한 부분이 있으면 머지하지 말고 먼저 알려요.
 - `.gitignore`에 `/_posts/`가 들어 있어서 새 글 파일은 `git add -f`로 추가해야 해요(기존 글은 이미 추적 중이라 영향 없음).
 - 기존 글(`_posts`)의 주소는 외부 링크·검색 노출이 있으니 permalink를 바꾸지 않아요.
 - 사용자와는 한국어로 소통해요.
