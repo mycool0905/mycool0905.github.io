@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>울타리 치기 | 미니게임</title>
+  <style>
+    :root {
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --text: #222;
+      --muted: #777;
+      --border: #e1e4e8;
+      --accent: #0a59b0;
+      --good: #2e9b57;
+      --bad: #d9483b;
+      --line: #222;
+      --dot: #555;
+      --cross: #b0b4ba;
+      --done: #b8bcc2;
+    }
+    body.dark {
+      --bg: #171717;
+      --panel: #202124;
+      --text: #f6f6f6;
+      --muted: #aaa;
+      --border: #333;
+      --accent: #4da3ff;
+      --good: #5fd38d;
+      --bad: #ff7b6e;
+      --line: #f0f0f0;
+      --dot: #bbb;
+      --cross: #6b6f76;
+      --done: #62666c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 12px 40px;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .top { width: 100%; max-width: 1000px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; margin-bottom: 8px; }
+    .home-link { display: inline-flex; padding: 4px; border-radius: 8px; color: var(--accent); }
+    .home-link:hover { background: rgba(127, 127, 127, 0.15); text-decoration: none; }
+    h1 { margin: 8px 0 4px; font-size: 28px; }
+    .sub { margin: 0 0 16px; color: var(--muted); font-size: 14px; text-align: center; }
+
+    button, select {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      white-space: nowrap;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .game {
+      width: 100%;
+      max-width: 520px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+    }
+    .settings { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
+    .status {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      margin-bottom: 8px;
+      font-size: 15px;
+    }
+    .status .best { color: var(--muted); font-weight: 400; font-size: 13px; }
+
+    .board-wrap { width: 100%; max-width: 480px; margin: 0 auto; }
+    #board {
+      width: 100%;
+      height: auto;
+      display: block;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      cursor: pointer;
+    }
+    #board .clue { font-weight: 700; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+    #board .clue.done { fill: var(--done); }
+    #board .clue.over { fill: var(--bad); }
+    #board .dot { fill: var(--dot); }
+    #board .dot.bad { fill: var(--bad); }
+    #board .edge { stroke: var(--line); stroke-linecap: round; }
+    #board .cross { stroke: var(--cross); stroke-linecap: round; }
+    #board.solved .edge { stroke: var(--good); }
+    #board .hint { stroke: var(--good); opacity: 0.55; stroke-linecap: round; }
+
+    .actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+    .msg { min-height: 24px; margin-top: 10px; text-align: center; font-weight: 600; }
+    .msg.good { color: var(--good); }
+
+    details.rules { margin-top: 14px; font-size: 14px; line-height: 1.7; }
+    details.rules summary { cursor: pointer; font-weight: 600; }
+    details.rules ul { margin: 8px 0 0; padding-left: 20px; }
+
+    @media (max-width: 480px) {
+      body { padding: 14px 8px 32px; }
+      h1 { font-size: 24px; }
+      .game { padding: 10px; }
+      button, select { padding: 8px 11px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <a href="/games/">← 미니게임 목록</a>
+    <a href="/" class="home-link" aria-label="홈으로" title="홈으로">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v9.5h5v-5.5h3v5.5h5V10" />
+      </svg>
+    </a>
+  </div>
+
+  <h1>울타리 치기</h1>
+  <p class="sub">점과 점을 이어 숫자에 맞는 하나의 닫힌 울타리를 만드세요.</p>
+
+  <div class="game">
+    <div class="settings">
+      <select id="sizeSelect" aria-label="판 크기">
+        <option value="5">5 × 5</option>
+        <option value="7">7 × 7</option>
+        <option value="10">10 × 10</option>
+      </select>
+      <select id="levelSelect" aria-label="난이도">
+        <option value="easy">쉬움</option>
+        <option value="hard">어려움</option>
+      </select>
+      <button class="primary" id="newBtn">새 퍼즐</button>
+    </div>
+    <div class="status">
+      <span id="timerLabel">⏱ 0:00</span>
+      <span class="best" id="bestLabel"></span>
+    </div>
+    <div class="board-wrap">
+      <svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="울타리 퍼즐 판"></svg>
+    </div>
+    <div class="actions">
+      <button id="undoBtn">↶ 되돌리기</button>
+      <button id="clearBtn">모두 지우기</button>
+      <button id="answerBtn">정답 보기</button>
+    </div>
+    <div class="msg" id="msg"></div>
+
+    <details class="rules" open>
+      <summary>규칙과 조작법</summary>
+      <ul>
+        <li>점과 점 사이에 선을 그어 <b>끊기지 않고 갈라지지 않는 하나의 닫힌 울타리</b>를 만드세요.</li>
+        <li>칸 안의 숫자는 그 칸을 둘러싼 네 변 중 <b>울타리가 지나가는 변의 개수</b>예요. 숫자가 없는 칸은 몇 개든 괜찮아요.</li>
+        <li>울타리는 자기 자신과 겹치거나 교차할 수 없어요.</li>
+        <li><b>탭/클릭</b>: 선 → ×(선 없음 표시) → 빈칸 순서로 바뀌어요. PC에서는 <b>오른쪽 클릭</b>으로 ×만 바로 놓을 수 있어요.</li>
+        <li><b>드래그</b>: 점을 따라 끌면 선을 한 번에 그어요. 선이 있는 곳에서 시작해 끌면 지워요.</li>
+        <li>숫자를 다 채운 칸은 흐리게, 넘친 칸은 빨갛게 보여요. 퍼즐이 맞으면 울타리가 초록색이 돼요.</li>
+      </ul>
+    </details>
+  </div>
+
+  <script>
+    // 사이트 다크 모드 설정(쿠키)을 그대로 따라감
+    (function () {
+      var m = document.cookie.match('(^|;) ?theme=([^;]*)(;|$)');
+      var theme = m ? m[2] : null;
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (theme === 'dark' || (theme === null && prefersDark)) document.body.classList.add('dark');
+    })();
+
+    // ===== ENGINE START =====
+    // 격자 구조: 점(dot) (R+1)x(C+1), 가로 선 (R+1)xC, 세로 선 Rx(C+1)
+    function makeGeom(R, C) {
+      const H = (R + 1) * C;
+      const E = H + R * (C + 1);
+      const D = (R + 1) * (C + 1);
+      const edgeDots = [], edgeCells = [], dotEdges = [], cellEdges = [];
+      for (let d = 0; d < D; d++) dotEdges.push([]);
+      for (let i = 0; i < R * C; i++) cellEdges.push([]);
+      const dot = function (r, c) { return r * (C + 1) + c; };
+      for (let r = 0; r <= R; r++) {
+        for (let c = 0; c < C; c++) {
+          const e = r * C + c;
+          edgeDots[e] = [dot(r, c), dot(r, c + 1)];
+          const cells = [];
+          if (r > 0) cells.push((r - 1) * C + c);
+          if (r < R) cells.push(r * C + c);
+          edgeCells[e] = cells;
+        }
+      }
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c <= C; c++) {
+          const e = H + r * (C + 1) + c;
+          edgeDots[e] = [dot(r, c), dot(r + 1, c)];
+          const cells = [];
+          if (c > 0) cells.push(r * C + c - 1);
+          if (c < C) cells.push(r * C + c);
+          edgeCells[e] = cells;
+        }
+      }
+      for (let e = 0; e < E; e++) {
+        dotEdges[edgeDots[e][0]].push(e);
+        dotEdges[edgeDots[e][1]].push(e);
+        edgeCells[e].forEach(function (cell) { cellEdges[cell].push(e); });
+      }
+      return { R: R, C: C, H: H, E: E, D: D, edgeDots: edgeDots, edgeCells: edgeCells, dotEdges: dotEdges, cellEdges: cellEdges };
+    }
+
+    function hEdge(g, r, c) { return r * g.C + c; }
+    function vEdge(g, r, c) { return g.H + r * (g.C + 1) + c; }
+
+    // 켜진 선(on[e] 참)이 하나의 닫힌 고리인지
+    function isSingleLoop(g, on) {
+      const deg = new Array(g.D).fill(0);
+      let total = 0, start = -1;
+      for (let e = 0; e < g.E; e++) {
+        if (!on[e]) continue;
+        total++; start = e;
+        deg[g.edgeDots[e][0]]++; deg[g.edgeDots[e][1]]++;
+      }
+      if (total === 0) return false;
+      for (let d = 0; d < g.D; d++) if (deg[d] !== 0 && deg[d] !== 2) return false;
+      // start 선에서 고리를 따라 돌며 센 개수가 전체와 같은지
+      let count = 1, prev = start, cur = g.edgeDots[start][1];
+      const first = g.edgeDots[start][0];
+      while (cur !== first) {
+        let next = -1;
+        const list = g.dotEdges[cur];
+        for (let i = 0; i < list.length; i++) if (list[i] !== prev && on[list[i]]) { next = list[i]; break; }
+        if (next < 0) return false;
+        count++; prev = next;
+        cur = g.edgeDots[next][0] === cur ? g.edgeDots[next][1] : g.edgeDots[next][0];
+      }
+      return count === total;
+    }
+
+    // 칸 영역의 테두리 = 고리. 영역을 무작위로 키워서 고리를 만듦
+    function randomLoop(g) {
+      const R = g.R, C = g.C, N = R * C;
+      for (let tries = 0; tries < 50; tries++) {
+        const inside = new Uint8Array(N);
+        inside[Math.floor(Math.random() * N)] = 1;
+        let size = 1;
+        const target = Math.floor(N * (0.42 + Math.random() * 0.18));
+        let fails = 0;
+        while (size < target && fails < N * 6) {
+          // 영역에 붙어 있는 바깥 칸 하나를 고름
+          const cand = [];
+          for (let i = 0; i < N; i++) {
+            if (inside[i]) continue;
+            const r = Math.floor(i / C), c = i % C;
+            if ((r > 0 && inside[i - C]) || (r < R - 1 && inside[i + C]) || (c > 0 && inside[i - 1]) || (c < C - 1 && inside[i + 1])) cand.push(i);
+          }
+          if (!cand.length) break;
+          const pick = cand[Math.floor(Math.random() * cand.length)];
+          inside[pick] = 1;
+          if (isSingleLoop(g, boundary(g, inside))) size++;
+          else { inside[pick] = 0; fails++; }
+        }
+        if (size >= target * 0.8) return boundary(g, inside);
+      }
+      return null;
+    }
+
+    function boundary(g, inside) {
+      const on = new Uint8Array(g.E);
+      for (let e = 0; e < g.E; e++) {
+        const cells = g.edgeCells[e];
+        const a = inside[cells[0]] ? 1 : 0;
+        const b = cells.length > 1 ? (inside[cells[1]] ? 1 : 0) : 0;
+        on[e] = a !== b ? 1 : 0;
+      }
+      return on;
+    }
+
+    function cluesFromLoop(g, on) {
+      return g.cellEdges.map(function (list) {
+        return list.reduce(function (s, e) { return s + on[e]; }, 0);
+      });
+    }
+
+    // 풀이 상태(선마다 -1 모름 / 0 없음 / 1 있음)와 규칙 전파
+    function makeSolver(g, clues) {
+      const E = g.E;
+      const state = new Int8Array(E).fill(-1);
+      const dotOn = new Int32Array(g.D), dotUnk = new Int32Array(g.D);
+      const cellOn = new Int32Array(clues.length), cellUnk = new Int32Array(clues.length);
+      for (let d = 0; d < g.D; d++) dotUnk[d] = g.dotEdges[d].length;
+      for (let i = 0; i < clues.length; i++) cellUnk[i] = g.cellEdges[i].length;
+      const trail = [];
+      let totalOn = 0, closedBy = -1, closePending = false;
+      let queue = [];
+      const D = g.D;
+
+      function set(e, val) {
+        if (state[e] !== -1) return state[e] === val;
+        state[e] = val;
+        trail.push(e);
+        const ds = g.edgeDots[e], cs = g.edgeCells[e];
+        for (let i = 0; i < 2; i++) { dotUnk[ds[i]]--; if (val) dotOn[ds[i]]++; queue.push(ds[i]); }
+        for (let i = 0; i < cs.length; i++) { cellUnk[cs[i]]--; if (val) cellOn[cs[i]]++; if (clues[cs[i]] >= 0) queue.push(D + cs[i]); }
+        if (val) {
+          totalOn++;
+          if (dotOn[ds[0]] > 2 || dotOn[ds[1]] > 2) return false;
+          if (closedBy >= 0) return false;
+          // 이 선으로 고리가 닫히는지: ds[0]에서 켜진 선을 따라가 ds[1]에 닿는지
+          let prev = e, cur = ds[0], len = 1;
+          for (;;) {
+            const list = g.dotEdges[cur];
+            let next = -1;
+            for (let i = 0; i < list.length; i++) if (list[i] !== prev && state[list[i]] === 1) { next = list[i]; break; }
+            if (next < 0) break;
+            len++; prev = next;
+            cur = g.edgeDots[next][0] === cur ? g.edgeDots[next][1] : g.edgeDots[next][0];
+            if (cur === ds[1]) {
+              if (len !== totalOn) return false; // 고리 밖에 다른 선이 있으면 안 됨
+              closedBy = e; closePending = true;
+              break;
+            }
+          }
+        }
+        return true;
+      }
+
+      function undo(mark) {
+        while (trail.length > mark) {
+          const e = trail.pop();
+          const val = state[e];
+          state[e] = -1;
+          const ds = g.edgeDots[e], cs = g.edgeCells[e];
+          for (let i = 0; i < 2; i++) { dotUnk[ds[i]]++; if (val) dotOn[ds[i]]--; }
+          for (let i = 0; i < cs.length; i++) { cellUnk[cs[i]]++; if (val) cellOn[cs[i]]--; }
+          if (val) totalOn--;
+          if (e === closedBy) closedBy = -1;
+        }
+        closePending = false;
+      }
+
+      function setAllUnknown(list, val) {
+        for (let i = 0; i < list.length; i++) if (state[list[i]] === -1 && !set(list[i], val)) return false;
+        return true;
+      }
+
+      function propagate() {
+        for (;;) {
+          if (closePending) {
+            closePending = false;
+            for (let e = 0; e < E; e++) if (state[e] === -1 && !set(e, 0)) return false;
+          }
+          if (!queue.length) return true;
+          const x = queue.pop();
+          if (x < D) {
+            const on = dotOn[x], unk = dotUnk[x];
+            if (on > 2) return false;
+            if (on === 2) { if (unk && !setAllUnknown(g.dotEdges[x], 0)) return false; }
+            else if (on === 1) {
+              if (unk === 0) return false;
+              if (unk === 1 && !setAllUnknown(g.dotEdges[x], 1)) return false;
+            } else if (unk === 1 && !setAllUnknown(g.dotEdges[x], 0)) return false;
+          } else {
+            const c = x - D, k = clues[c], on = cellOn[c], unk = cellUnk[c];
+            if (on > k || on + unk < k) return false;
+            if (unk) {
+              if (on === k) { if (!setAllUnknown(g.cellEdges[c], 0)) return false; }
+              else if (on + unk === k) { if (!setAllUnknown(g.cellEdges[c], 1)) return false; }
+            }
+          }
+        }
+      }
+
+      function pickEdge() {
+        // 선 끝(켜진 선 1개인 점)에서 이어갈 선을 우선 고름
+        let best = -1, bestUnk = 9;
+        for (let d = 0; d < D; d++) {
+          if (dotOn[d] === 1 && dotUnk[d] < bestUnk) {
+            bestUnk = dotUnk[d]; best = d;
+            if (bestUnk === 2) break;
+          }
+        }
+        if (best >= 0) {
+          const list = g.dotEdges[best];
+          for (let i = 0; i < list.length; i++) if (state[list[i]] === -1) return list[i];
+        }
+        // 아직 선이 없으면 힌트가 큰 칸 주변부터
+        let bestCell = -1, bestScore = -1;
+        for (let c = 0; c < clues.length; c++) {
+          if (clues[c] < 0 || cellUnk[c] === 0) continue;
+          const score = clues[c] - cellOn[c];
+          if (score > bestScore) { bestScore = score; bestCell = c; }
+        }
+        if (bestCell >= 0) {
+          const list = g.cellEdges[bestCell];
+          for (let i = 0; i < list.length; i++) if (state[list[i]] === -1) return list[i];
+        }
+        for (let e = 0; e < E; e++) if (state[e] === -1) return e;
+        return -1;
+      }
+
+      // 한 수 앞보기: 어떤 선을 있다고(없다고) 가정했을 때 모순이면 반대로 확정. 진척이 없을 때까지 반복
+      function lookahead() {
+        let progress = true;
+        while (progress) {
+          progress = false;
+          for (let e = 0; e < E; e++) {
+            if (state[e] !== -1) continue;
+            for (let v = 1; v >= 0; v--) {
+              const mark = trail.length;
+              queue = [];
+              const ok = set(e, v) && propagate();
+              queue = [];
+              undo(mark);
+              if (!ok) {
+                if (!(set(e, 1 - v) && propagate())) return false;
+                progress = true;
+                break;
+              }
+            }
+          }
+        }
+        return true;
+      }
+
+      // 해를 maxSol개까지 셈. 탐색 노드가 nodeLimit를 넘으면 aborted
+      function count(maxSol, nodeLimit) {
+        let n = 0, nodes = 0, aborted = false, solution = null;
+        function dfs() {
+          if (++nodes > nodeLimit) { aborted = true; return; }
+          const e = pickEdge();
+          if (e < 0) {
+            if (closedBy >= 0) { n++; if (!solution) solution = Array.from(state); }
+            return;
+          }
+          for (let v = 1; v >= 0; v--) {
+            const mark = trail.length;
+            queue = [];
+            if (set(e, v) && propagate()) dfs();
+            queue = [];
+            undo(mark);
+            if (aborted || n >= maxSol) return;
+          }
+        }
+        if (init()) dfs();
+        return { count: n, aborted: aborted, solution: solution };
+      }
+
+      // 추론만으로 끝까지 풀리는지. deep이면 한 수 앞보기까지 씀
+      function logicSolvable(deep) {
+        if (!init()) return false;
+        if (deep && !lookahead()) return false;
+        for (let e = 0; e < E; e++) if (state[e] === -1) return false;
+        return closedBy >= 0;
+      }
+
+      function init() {
+        for (let c = 0; c < clues.length; c++) if (clues[c] >= 0) queue.push(D + c);
+        return propagate();
+      }
+
+      return { count: count, logicSolvable: logicSolvable, state: state };
+    }
+
+    function solve(g, clues, maxSol, nodeLimit) { return makeSolver(g, clues).count(maxSol, nodeLimit); }
+
+
+    // 퍼즐 만들기: 고리를 만들고, 추론만으로 풀리는 동안 힌트를 하나씩 지움
+    // 쉬움: 칸·점 규칙만으로 풀림 / 어려움: 한 수 앞보기(가정해 보고 모순 찾기)까지 써야 풀림
+    function generatePuzzle(R, C, hard) {
+      const g = makeGeom(R, C);
+      let loop = null, clues = null;
+      // 힌트를 전부 보여 줘도 추론으로 안 풀리는 고리면 다시 만듦
+      while (!loop) {
+        loop = randomLoop(g);
+        if (!loop) continue;
+        clues = cluesFromLoop(g, loop);
+        if (!makeSolver(g, clues).logicSolvable(hard)) loop = null;
+      }
+      const order = clues.map(function (_, i) { return i; });
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = order[i]; order[i] = order[j]; order[j] = t;
+      }
+      order.forEach(function (c) {
+        const keep = clues[c];
+        clues[c] = -1;
+        if (!makeSolver(g, clues).logicSolvable(hard)) clues[c] = keep;
+      });
+      return { g: g, loop: loop, clues: clues };
+    }
+    // ===== ENGINE END =====
+
+    // ===== 화면 =====
+    const $ = function (id) { return document.getElementById(id); };
+    const board = $('board');
+    const U = 40, M = 22; // 칸 크기, 바깥 여백(SVG 좌표)
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    let size = parseInt(localStorage.getItem('fence-size'), 10);
+    if ([5, 7, 10].indexOf(size) < 0) size = 5;
+    let level = localStorage.getItem('fence-level') === 'hard' ? 'hard' : 'easy';
+    $('sizeSelect').value = String(size);
+    $('levelSelect').value = level;
+
+    let puzzle, g, marks, history, startTime, finished, revealed, timerId;
+
+    function bestKey() { return 'fence-best-' + size + '-' + level; }
+    function fmt(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+    function elapsed() { return startTime ? Math.floor((Date.now() - startTime) / 1000) : 0; }
+
+    function showBest() {
+      const best = parseInt(localStorage.getItem(bestKey()), 10);
+      $('bestLabel').textContent = isNaN(best) ? '' : '최고 기록 ' + fmt(best);
+    }
+
+    function setMsg(text, kind) {
+      $('msg').textContent = text;
+      $('msg').className = 'msg' + (kind ? ' ' + kind : '');
+    }
+
+    function hasProgress() { return !finished && history.length > 0; }
+
+    function newPuzzle() {
+      puzzle = generatePuzzle(size, size, level === 'hard');
+      g = puzzle.g;
+      marks = new Int8Array(g.E); // 0 빈칸, 1 선, 2 ×
+      history = [];
+      startTime = null;
+      finished = false;
+      revealed = false;
+      board.setAttribute('viewBox', '0 0 ' + (g.C * U + 2 * M) + ' ' + (g.R * U + 2 * M));
+      board.classList.remove('solved');
+      $('timerLabel').textContent = '⏱ 0:00';
+      setMsg('');
+      updateButtons();
+      showBest();
+      render();
+    }
+
+    function updateButtons() {
+      $('undoBtn').disabled = finished || history.length === 0;
+      $('clearBtn').disabled = finished || !marks.some(function (v) { return v !== 0; });
+      $('answerBtn').disabled = finished;
+    }
+
+    function dotXY(d) {
+      const r = Math.floor(d / (g.C + 1)), c = d % (g.C + 1);
+      return [M + c * U, M + r * U];
+    }
+
+    function el(tag, attrs, text) {
+      const node = document.createElementNS(SVG_NS, tag);
+      for (const k in attrs) node.setAttribute(k, attrs[k]);
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+
+    function render() {
+      const frag = document.createDocumentFragment();
+      // 클릭이 판 어디서나 잡히도록 투명 배경
+      frag.appendChild(el('rect', { x: 0, y: 0, width: g.C * U + 2 * M, height: g.R * U + 2 * M, fill: 'transparent' }));
+
+      // 숫자 힌트
+      puzzle.clues.forEach(function (k, cell) {
+        if (k < 0) return;
+        let on = 0, cross = 0;
+        g.cellEdges[cell].forEach(function (e) { if (marks[e] === 1) on++; else if (marks[e] === 2) cross++; });
+        let cls = 'clue';
+        if (on > k || 4 - cross < k) cls += ' over';
+        else if (on === k && (k > 0 || cross === 4)) cls += ' done';
+        const r = Math.floor(cell / g.C), c = cell % g.C;
+        frag.appendChild(el('text', { class: cls, x: M + (c + 0.5) * U, y: M + (r + 0.5) * U + 1, 'font-size': U * 0.55 }, String(k)));
+      });
+
+      // 선과 ×
+      const deg = new Int32Array(g.D);
+      for (let e = 0; e < g.E; e++) {
+        if (!marks[e]) continue;
+        const a = dotXY(g.edgeDots[e][0]), b = dotXY(g.edgeDots[e][1]);
+        if (marks[e] === 1) {
+          deg[g.edgeDots[e][0]]++; deg[g.edgeDots[e][1]]++;
+          frag.appendChild(el('line', { class: revealed ? 'hint' : 'edge', x1: a[0], y1: a[1], x2: b[0], y2: b[1], 'stroke-width': U * 0.13 }));
+        } else {
+          const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, s = U * 0.1;
+          frag.appendChild(el('path', { class: 'cross', d: 'M' + (mx - s) + ' ' + (my - s) + 'L' + (mx + s) + ' ' + (my + s) + 'M' + (mx + s) + ' ' + (my - s) + 'L' + (mx - s) + ' ' + (my + s), 'stroke-width': U * 0.05 }));
+        }
+      }
+
+      // 점: 선이 3개 이상 모이면 빨간 점
+      for (let d = 0; d < g.D; d++) {
+        const p = dotXY(d);
+        frag.appendChild(el('circle', { class: 'dot' + (deg[d] > 2 ? ' bad' : ''), cx: p[0], cy: p[1], r: U * 0.075 }));
+      }
+
+      board.innerHTML = '';
+      board.appendChild(frag);
+    }
+
+    // ===== 입력 =====
+    function toGrid(ev) {
+      const rect = board.getBoundingClientRect();
+      const scale = (g.C * U + 2 * M) / rect.width;
+      return { x: ((ev.clientX - rect.left) * scale - M) / U, y: ((ev.clientY - rect.top) * scale - M) / U };
+    }
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    function nearestEdge(p) {
+      let best = -1, bd = 0.5;
+      if (p.x > -0.5 && p.x < g.C + 0.5 && p.y > -0.5 && p.y < g.R + 0.5) {
+        const r = clamp(Math.round(p.y), 0, g.R), c = clamp(Math.floor(p.x), 0, g.C - 1);
+        const dh = Math.abs(p.y - r);
+        if (dh < bd) { bd = dh; best = hEdge(g, r, c); }
+        const c2 = clamp(Math.round(p.x), 0, g.C), r2 = clamp(Math.floor(p.y), 0, g.R - 1);
+        const dv = Math.abs(p.x - c2);
+        if (dv < bd) { bd = dv; best = vEdge(g, r2, c2); }
+      }
+      return best;
+    }
+
+    function nearestDot(p, tol) {
+      const r = Math.round(p.y), c = Math.round(p.x);
+      if (r < 0 || r > g.R || c < 0 || c > g.C) return -1;
+      return Math.hypot(p.x - c, p.y - r) <= tol ? r * (g.C + 1) + c : -1;
+    }
+
+    // 같은 줄(가로/세로)에 있는 두 점 사이의 선들
+    function edgesBetween(d1, d2) {
+      const W = g.C + 1;
+      const r1 = Math.floor(d1 / W), c1 = d1 % W, r2 = Math.floor(d2 / W), c2 = d2 % W;
+      const list = [];
+      if (r1 === r2) {
+        const step = c2 > c1 ? 1 : -1;
+        for (let c = c1; c !== c2; c += step) list.push(hEdge(g, r1, Math.min(c, c + step)));
+      } else if (c1 === c2) {
+        const step = r2 > r1 ? 1 : -1;
+        for (let r = r1; r !== r2; r += step) list.push(vEdge(g, Math.min(r, r + step), c1));
+      }
+      return list;
+    }
+
+    function applyMark(e, val, group) {
+      if (marks[e] === val) return;
+      group.push({ e: e, prev: marks[e] });
+      marks[e] = val;
+      if (!startTime) startTime = Date.now();
+    }
+
+    function commit(group) {
+      if (!group.length) return;
+      history.push(group);
+      checkSolved();
+      updateButtons();
+      render();
+    }
+
+    let drag = null;
+
+    board.addEventListener('pointerdown', function (ev) {
+      if (finished || ev.button === 2) return;
+      ev.preventDefault();
+      board.setPointerCapture(ev.pointerId);
+      const p = toGrid(ev);
+      drag = { x: ev.clientX, y: ev.clientY, edge: nearestEdge(p), dot: nearestDot(p, 0.3), moved: false, mode: null, group: [] };
+    });
+
+    board.addEventListener('pointermove', function (ev) {
+      if (!drag) return;
+      if (!drag.moved && Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 8) return;
+      drag.moved = true;
+      const d = nearestDot(toGrid(ev), 0.32);
+      if (d < 0 || d === drag.dot) return;
+      if (drag.dot >= 0) {
+        const list = edgesBetween(drag.dot, d);
+        list.forEach(function (e) {
+          if (drag.mode === null) drag.mode = marks[e] === 1 ? 0 : 1;
+          if (drag.mode === 1) applyMark(e, 1, drag.group);
+          else if (marks[e] === 1) applyMark(e, 0, drag.group);
+        });
+        if (list.length) render();
+      }
+      drag.dot = d;
+    });
+
+    function endDrag() {
+      if (!drag) return;
+      const d = drag;
+      drag = null;
+      if (!d.moved && d.edge >= 0) applyMark(d.edge, (marks[d.edge] + 1) % 3, d.group); // 빈칸 → 선 → × → 빈칸
+      commit(d.group);
+    }
+    board.addEventListener('pointerup', endDrag);
+    board.addEventListener('pointercancel', endDrag);
+
+    // 오른쪽 클릭: × 놓기/지우기
+    board.addEventListener('contextmenu', function (ev) {
+      ev.preventDefault();
+      if (finished) return;
+      const e = nearestEdge(toGrid(ev));
+      if (e < 0) return;
+      const group = [];
+      applyMark(e, marks[e] === 2 ? 0 : 2, group);
+      commit(group);
+    });
+
+    function undo() {
+      if (finished || !history.length) return;
+      const group = history.pop();
+      for (let i = group.length - 1; i >= 0; i--) marks[group[i].e] = group[i].prev;
+      updateButtons();
+      render();
+    }
+
+    function checkSolved() {
+      const on = Array.from(marks, function (v) { return v === 1 ? 1 : 0; });
+      const cluesOk = puzzle.clues.every(function (k, cell) {
+        return k < 0 || g.cellEdges[cell].reduce(function (s, e) { return s + on[e]; }, 0) === k;
+      });
+      if (!cluesOk || !isSingleLoop(g, on)) return;
+      finished = true;
+      board.classList.add('solved');
+      const sec = elapsed();
+      $('timerLabel').textContent = '⏱ ' + fmt(sec);
+      const best = parseInt(localStorage.getItem(bestKey()), 10);
+      let text = '완성! ' + fmt(sec) + ' 걸렸어요.';
+      if (isNaN(best) || sec < best) {
+        localStorage.setItem(bestKey(), sec);
+        if (!isNaN(best)) text += ' 최고 기록이에요!';
+      }
+      setMsg(text, 'good');
+      showBest();
+    }
+
+    function confirmLeave() {
+      return !hasProgress() || window.confirm('지금 풀던 퍼즐은 사라져요. 새 퍼즐을 만들까요?');
+    }
+
+    $('newBtn').addEventListener('click', function () { if (confirmLeave()) newPuzzle(); });
+    $('undoBtn').addEventListener('click', undo);
+    $('clearBtn').addEventListener('click', function () {
+      if (finished || !window.confirm('그은 선과 ×를 모두 지울까요? 되돌리기로 되살릴 수 있어요.')) return;
+      const group = [];
+      for (let e = 0; e < g.E; e++) applyMark(e, 0, group);
+      commit(group);
+    });
+    $('answerBtn').addEventListener('click', function () {
+      if (finished || !window.confirm('정답을 보면 이번 퍼즐은 끝나요. 볼까요?')) return;
+      finished = true;
+      revealed = true;
+      for (let e = 0; e < g.E; e++) marks[e] = puzzle.loop[e] ? 1 : 0;
+      setMsg('정답을 보여 줬어요. 새 퍼즐로 다시 도전해 보세요.');
+      updateButtons();
+      render();
+    });
+
+    function onSettingChange() {
+      const newSize = parseInt($('sizeSelect').value, 10), newLevel = $('levelSelect').value;
+      if (!confirmLeave()) {
+        $('sizeSelect').value = String(size);
+        $('levelSelect').value = level;
+        return;
+      }
+      size = newSize; level = newLevel;
+      localStorage.setItem('fence-size', size);
+      localStorage.setItem('fence-level', level);
+      newPuzzle();
+    }
+    $('sizeSelect').addEventListener('change', onSettingChange);
+    $('levelSelect').addEventListener('change', onSettingChange);
+
+    document.addEventListener('keydown', function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
+    });
+
+    timerId = setInterval(function () {
+      if (startTime && !finished) $('timerLabel').textContent = '⏱ ' + fmt(elapsed());
+    }, 500);
+
+    newPuzzle();
+  </script>
+</body>
+</html>
