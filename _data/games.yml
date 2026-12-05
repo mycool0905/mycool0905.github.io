@@ -17,3 +17,9 @@
   url: /games/rect-sum/
   icon: "🔢"
   tags: [계산, 퍼즐, PC/모바일]
+
+- title: 울타리 치기
+  description: 칸의 숫자만큼 울타리가 지나가도록 점을 이어 하나의 닫힌 울타리를 완성하세요.
+  url: /games/fence/
+  icon: "🪵"
+  tags: [퍼즐, 논리, PC/모바일]
