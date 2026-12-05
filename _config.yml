@@ -1,8 +1,8 @@
-title: 코딩코딩한 개발생활
+title: 김완기 개인 블로그
 author: 김완기
 email: mycool0905@gamil.com
 description: > # this means to ignore newlines until "show_exerpts:"
-  코딩을 잘하고 싶은 청년의 블로그
+  김완기 개인 블로그
 show_excerpts: true # set to true to show excerpts on the homepage
 
 # Google analytics
@@ -19,7 +19,7 @@ sass:
 plainwhite:
   avatar: "/assets/images/portfolio.png"
   name: 김완기
-  tagline: BE Developer
+  tagline: 개인 블로그
   date_format: "%b %-d, %Y"
   sitemap: true # set to true to generate sitemap.xml content
   search: true # set to true to enable searchbar
