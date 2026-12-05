@@ -14,7 +14,7 @@
       --accent: #0a59b0;
       --good: #2e9b57;
       --bad: #d9483b;
-      --select: #0a59b0;
+      --select: #7c3aed;
     }
     body.dark {
       --bg: #171717;
@@ -25,7 +25,7 @@
       --accent: #4da3ff;
       --good: #5fd38d;
       --bad: #ff7b6e;
-      --select: #4da3ff;
+      --select: #b388ff;
     }
     * { box-sizing: border-box; }
     body {
@@ -100,8 +100,37 @@
     }
     body.dark .tile { box-shadow: 0 0 0 1px #5a5d63; }
     .tile svg { width: 100%; height: 100%; display: block; }
-    .tile:hover { transform: translateY(-2px); }
-    .tile.selected { box-shadow: 0 0 0 4px var(--select); transform: translateY(-2px); }
+    /* 마우스가 있는 기기에서만 hover 효과: 모바일에서 탭한 뒤 hover가 남아 선택된 것처럼 보이지 않게 */
+    @media (hover: hover) {
+      .tile:hover { transform: translateY(-2px); }
+    }
+    /* 선택 표시: 바깥 굵은 테두리 + 안쪽 흰 선(어두운 배경에서도 보이게) + 오른쪽 위 체크 */
+    .tile::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+    }
+    .tile.selected { box-shadow: 0 0 0 4px var(--select); transform: scale(0.94); }
+    .tile.selected::after { border: 5px solid var(--select); box-shadow: inset 0 0 0 2px #fff; }
+    .tile.selected::before {
+      content: '✓';
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 1;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--select);
+      color: #fff;
+      border: 2px solid #fff;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 20px;
+      text-align: center;
+    }
     .tile.flash-good { box-shadow: 0 0 0 4px var(--good); }
     .tile.flash-bad { box-shadow: 0 0 0 4px var(--bad); }
     .tile.missed { box-shadow: 0 0 0 4px #f5a524; }
