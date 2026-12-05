@@ -97,6 +97,7 @@
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
       cursor: pointer;
     }
     #board .clue { font-weight: 700; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
@@ -113,9 +114,19 @@
     .msg { min-height: 24px; margin-top: 10px; text-align: center; font-weight: 600; }
     .msg.good { color: var(--good); }
 
-    details.rules { margin-top: 14px; font-size: 14px; line-height: 1.7; }
-    details.rules summary { cursor: pointer; font-weight: 600; }
-    details.rules ul { margin: 8px 0 0; padding-left: 20px; }
+    .overlay { text-align: center; padding: 8px 4px; }
+    .overlay h2 { margin: 4px 0 10px; }
+    .rules { text-align: left; font-size: 14px; line-height: 1.7; margin: 10px 0 16px; padding-left: 20px; }
+    .example { display: flex; justify-content: center; align-items: flex-start; gap: 18px; margin: 6px 0 4px; }
+    .example figure { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+    .example svg { width: 120px; height: 120px; display: block; margin-bottom: 4px; }
+    .example .clue { font-weight: 700; fill: var(--text); text-anchor: middle; dominant-baseline: central; }
+    .example .dot { fill: var(--dot); }
+    .example .edge { stroke: var(--good); stroke-linecap: round; }
+    .start-best { margin-top: 10px; color: var(--muted); font-size: 13px; }
+    .status .mode { color: var(--muted); font-weight: 400; font-size: 13px; }
+    .status button { padding: 4px 10px; font-size: 13px; font-weight: 400; }
+    .hidden { display: none !important; }
 
     @media (max-width: 480px) {
       body { padding: 14px 8px 32px; }
@@ -139,43 +150,57 @@
   <p class="sub">점과 점을 이어 숫자에 맞는 하나의 닫힌 울타리를 만드세요.</p>
 
   <div class="game">
-    <div class="settings">
-      <select id="sizeSelect" aria-label="판 크기">
-        <option value="5">5 × 5</option>
-        <option value="7">7 × 7</option>
-        <option value="10">10 × 10</option>
-      </select>
-      <select id="levelSelect" aria-label="난이도">
-        <option value="easy">쉬움</option>
-        <option value="hard">어려움</option>
-      </select>
-      <button class="primary" id="newBtn">새 퍼즐</button>
-    </div>
-    <div class="status">
-      <span id="timerLabel">⏱ 0:00</span>
-      <span class="best" id="bestLabel"></span>
-    </div>
-    <div class="board-wrap">
-      <svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="울타리 퍼즐 판"></svg>
-    </div>
-    <div class="actions">
-      <button id="undoBtn">↶ 되돌리기</button>
-      <button id="clearBtn">모두 지우기</button>
-      <button id="answerBtn">정답 보기</button>
-    </div>
-    <div class="msg" id="msg"></div>
-
-    <details class="rules" open>
-      <summary>규칙과 조작법</summary>
-      <ul>
+    <!-- 시작 화면 -->
+    <div class="overlay" id="startView">
+      <h2>규칙</h2>
+      <div class="example" aria-hidden="true">
+        <figure><svg id="exampleQ"></svg>문제</figure>
+        <figure><svg id="exampleA"></svg>정답</figure>
+      </div>
+      <ul class="rules">
         <li>점과 점 사이에 선을 그어 <b>끊기지 않고 갈라지지 않는 하나의 닫힌 울타리</b>를 만드세요.</li>
-        <li>칸 안의 숫자는 그 칸을 둘러싼 네 변 중 <b>울타리가 지나가는 변의 개수</b>예요. 숫자가 없는 칸은 몇 개든 괜찮아요.</li>
-        <li>울타리는 자기 자신과 겹치거나 교차할 수 없어요.</li>
-        <li><b>탭/클릭</b>: 선 → ×(선 없음 표시) → 빈칸 순서로 바뀌어요. PC에서는 <b>오른쪽 클릭</b>으로 ×만 바로 놓을 수 있어요.</li>
+        <li>칸 안의 숫자는 그 칸의 네 변 중 <b>울타리가 지나가는 변의 개수</b>예요. 숫자가 없는 칸은 몇 개든 괜찮아요.</li>
+        <li>울타리는 한 점에서 갈라지거나 자기 자신과 교차할 수 없어요. 모든 점은 선이 0개 아니면 2개예요.</li>
+        <li><b>탭/클릭</b>: 선 → ×(선이 없는 곳 표시) → 빈칸 순서로 바뀌어요. PC에서는 <b>오른쪽 클릭</b>으로 ×를 바로 놓아요.</li>
         <li><b>드래그</b>: 점을 따라 끌면 선을 한 번에 그어요. 선이 있는 곳에서 시작해 끌면 지워요.</li>
-        <li>숫자를 다 채운 칸은 흐리게, 넘친 칸은 빨갛게 보여요. 퍼즐이 맞으면 울타리가 초록색이 돼요.</li>
+        <li>숫자를 다 채운 칸은 흐리게, 넘친 칸은 빨갛게 보여요. 맞게 완성하면 울타리가 초록색이 돼요.</li>
+        <li><b>쉬움</b>은 숫자 규칙만으로, <b>어려움</b>은 "여기 선이 있다고 치면 모순"처럼 가정해 보는 추리까지 해야 풀려요.</li>
       </ul>
-    </details>
+      <div class="settings">
+        <select id="sizeSelect" aria-label="판 크기">
+          <option value="5">5 × 5</option>
+          <option value="7">7 × 7</option>
+          <option value="10">10 × 10</option>
+        </select>
+        <select id="levelSelect" aria-label="난이도">
+          <option value="easy">쉬움</option>
+          <option value="hard">어려움</option>
+        </select>
+      </div>
+      <button class="primary" id="startBtn">게임 시작</button>
+      <div class="start-best" id="startBest"></div>
+    </div>
+
+    <!-- 게임 화면 -->
+    <div id="playView" class="hidden">
+      <div class="status">
+        <span><span id="timerLabel">⏱ 0:00</span> <span class="mode" id="modeLabel"></span></span>
+        <button id="homeBtn">규칙 · 설정</button>
+      </div>
+      <div class="board-wrap">
+        <svg id="board" xmlns="http://www.w3.org/2000/svg" aria-label="울타리 퍼즐 판"></svg>
+      </div>
+      <div class="actions" id="playActions">
+        <button id="undoBtn">↶ 되돌리기</button>
+        <button id="clearBtn">모두 지우기</button>
+        <button id="answerBtn">정답 보기</button>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="actions hidden" id="endActions">
+        <button class="primary" id="newBtn">새 퍼즐</button>
+        <button id="backBtn">규칙 · 설정</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -525,9 +550,24 @@
     function fmt(sec) { return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
     function elapsed() { return startTime ? Math.floor((Date.now() - startTime) / 1000) : 0; }
 
+    const LEVEL_NAME = { easy: '쉬움', hard: '어려움' };
+    function modeName() { return size + '×' + size + ' ' + LEVEL_NAME[level]; }
+
     function showBest() {
       const best = parseInt(localStorage.getItem(bestKey()), 10);
-      $('bestLabel').textContent = isNaN(best) ? '' : '최고 기록 ' + fmt(best);
+      $('startBest').textContent = isNaN(best) ? '' : modeName() + ' 최고 기록: ' + fmt(best);
+    }
+
+    function showView(play) {
+      $('startView').classList.toggle('hidden', play);
+      $('playView').classList.toggle('hidden', !play);
+      if (!play) showBest();
+    }
+
+    // 끝나면(완성/정답 보기) 조작 버튼 대신 새 퍼즐 버튼을 보여 줌
+    function showEndActions(end) {
+      $('playActions').classList.toggle('hidden', end);
+      $('endActions').classList.toggle('hidden', !end);
     }
 
     function setMsg(text, kind) {
@@ -548,9 +588,10 @@
       board.setAttribute('viewBox', '0 0 ' + (g.C * U + 2 * M) + ' ' + (g.R * U + 2 * M));
       board.classList.remove('solved');
       $('timerLabel').textContent = '⏱ 0:00';
+      $('modeLabel').textContent = modeName();
       setMsg('');
+      showEndActions(false);
       updateButtons();
-      showBest();
       render();
     }
 
@@ -743,16 +784,21 @@
       if (isNaN(best) || sec < best) {
         localStorage.setItem(bestKey(), sec);
         if (!isNaN(best)) text += ' 최고 기록이에요!';
+      } else {
+        text += ' (최고 기록 ' + fmt(best) + ')';
       }
       setMsg(text, 'good');
-      showBest();
+      showEndActions(true);
     }
 
     function confirmLeave() {
-      return !hasProgress() || window.confirm('지금 풀던 퍼즐은 사라져요. 새 퍼즐을 만들까요?');
+      return !hasProgress() || window.confirm('지금 풀던 퍼즐은 사라져요. 나갈까요?');
     }
 
-    $('newBtn').addEventListener('click', function () { if (confirmLeave()) newPuzzle(); });
+    $('startBtn').addEventListener('click', function () { newPuzzle(); showView(true); });
+    $('newBtn').addEventListener('click', newPuzzle);
+    $('backBtn').addEventListener('click', function () { showView(false); });
+    $('homeBtn').addEventListener('click', function () { if (confirmLeave()) showView(false); });
     $('undoBtn').addEventListener('click', undo);
     $('clearBtn').addEventListener('click', function () {
       if (finished || !window.confirm('그은 선과 ×를 모두 지울까요? 되돌리기로 되살릴 수 있어요.')) return;
@@ -766,26 +812,23 @@
       revealed = true;
       for (let e = 0; e < g.E; e++) marks[e] = puzzle.loop[e] ? 1 : 0;
       setMsg('정답을 보여 줬어요. 새 퍼즐로 다시 도전해 보세요.');
+      showEndActions(true);
       updateButtons();
       render();
     });
 
     function onSettingChange() {
-      const newSize = parseInt($('sizeSelect').value, 10), newLevel = $('levelSelect').value;
-      if (!confirmLeave()) {
-        $('sizeSelect').value = String(size);
-        $('levelSelect').value = level;
-        return;
-      }
-      size = newSize; level = newLevel;
+      size = parseInt($('sizeSelect').value, 10);
+      level = $('levelSelect').value;
       localStorage.setItem('fence-size', size);
       localStorage.setItem('fence-level', level);
-      newPuzzle();
+      showBest();
     }
     $('sizeSelect').addEventListener('change', onSettingChange);
     $('levelSelect').addEventListener('change', onSettingChange);
 
     document.addEventListener('keydown', function (ev) {
+      if ($('playView').classList.contains('hidden')) return;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z') { ev.preventDefault(); undo(); }
     });
 
@@ -793,7 +836,35 @@
       if (startTime && !finished) $('timerLabel').textContent = '⏱ ' + fmt(elapsed());
     }, 500);
 
-    newPuzzle();
+    // 규칙 설명용 3×3 예시: 색칠한 칸 영역의 테두리가 울타리
+    function drawExample(svg, withLoop) {
+      const eg = makeGeom(3, 3);
+      const inside = [1, 1, 0,
+                      0, 1, 0,
+                      0, 1, 1];
+      const loop = boundary(eg, inside);
+      const clues = cluesFromLoop(eg, loop);
+      const u = 30, m = 15;
+      svg.setAttribute('viewBox', '0 0 ' + (3 * u + 2 * m) + ' ' + (3 * u + 2 * m));
+      const xy = function (d) { return [m + (d % 4) * u, m + Math.floor(d / 4) * u]; };
+      if (withLoop) {
+        for (let e = 0; e < eg.E; e++) {
+          if (!loop[e]) continue;
+          const a = xy(eg.edgeDots[e][0]), b = xy(eg.edgeDots[e][1]);
+          svg.appendChild(el('line', { class: 'edge', x1: a[0], y1: a[1], x2: b[0], y2: b[1], 'stroke-width': 4 }));
+        }
+      }
+      clues.forEach(function (k, cell) {
+        svg.appendChild(el('text', { class: 'clue', x: m + (cell % 3 + 0.5) * u, y: m + (Math.floor(cell / 3) + 0.5) * u + 1, 'font-size': 16 }, String(k)));
+      });
+      for (let d = 0; d < 16; d++) {
+        const p = xy(d);
+        svg.appendChild(el('circle', { class: 'dot', cx: p[0], cy: p[1], r: 2.5 }));
+      }
+    }
+    drawExample($('exampleQ'), false);
+    drawExample($('exampleA'), true);
+    showView(false);
   </script>
 </body>
 </html>
